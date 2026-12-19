@@ -13,7 +13,7 @@ aside,[hidden]{display:none}@media(orientation:portrait){aside{display:grid}}@ke
 <main><canvas id="canvas" tabindex="0"></canvas></main>
 <section id="splash"><div><b>✦</b><h1>Кизили-гурт 0.8</h1><progress id="bar"></progress><p id="statusText">…</p><button hidden id="retry" onclick="location.reload()">Перезагрузить</button></div></section>
 <aside><div><b>↻</b><h1>Кизили-гурт 0.8</h1><p>Телефонэз берыкты</p><p lang="ru">Поверните телефон горизонтально</p></div></aside>
-<script src="godot.js?v=ba92ddde85d3"></script>
+<script src="godot.js?v=99e43368c779"></script>
 <script>
 const cv=document.querySelector('canvas'),splash=document.querySelector('section'),msg=document.querySelector('#statusText'),bar=document.querySelector('progress');
 function fit(){const w=cv.clientWidth,h=cv.clientHeight,r=Math.min(devicePixelRatio,(matchMedia("(pointer:coarse)").matches?1100:1440)/Math.max(w,h));cv.width=Math.round(w*r);cv.height=Math.round(h*r)}
@@ -27,7 +27,7 @@ function start(){
  if(!window.Engine||!Engine.isWebGLAvailable(2))return fail('Нужен браузер с поддержкой WebGL 2. Откройте ссылку в Safari или Chrome.');
  const guest=new URLSearchParams(location.search).get("demo")==="1";
  const engine=new Engine({args:guest?["--","--guest"]:[],canvas:cv,canvasResizePolicy:0,executable:'godot',mainPack:'village.zip',focusCanvas:true,
- fileSizes:{'godot.wasm':9564619,'village.zip':19582850},
+ fileSizes:{'godot.wasm':9564619,'village.zip':19585710},
  onProgress:(n,t)=>{if(t){bar.max=100;bar.value=Math.floor(84*n/t);msg.textContent=Math.floor(84*n/t)+' %'}},
  onPrint:(...args)=>{console.log(...args);const line=args.join(' ');if(line.includes('KIZILI_READY'))showGame();else if(line.startsWith('KIZILI_STAGE')){bar.max=100;bar.value=Number(line.split(' ')[1]);msg.textContent='Кизили-гурт  ·  '+bar.value+' %'}},
  onPrintError:(...args)=>{console.error(...args);if(!ready&&/SCRIPT ERROR|Failed to load project|Couldn't load project/.test(args.join(' ')))fail(args.join(' ').slice(0,200))},
