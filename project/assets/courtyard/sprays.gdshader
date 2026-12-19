@@ -25,5 +25,5 @@ void vertex(){
 void fragment(){
 	vec4 ink=texture(paint,UV);
 	if(ink.a<.43 || length(VERTEX)<1.4) discard;
-	ALBEDO=mix(ink.rgb,vec3(dot(ink.rgb,vec3(.29,.56,.15))),.115)*vec3(.99,.98,.95)*light;
+	ALBEDO=mix(ink.rgb,vec3(dot(ink.rgb,vec3(.29,.56,.15))),.06)*vec3(.99,.98,.95)*light;
 }

@@ -37,7 +37,7 @@ function report(percent,label){
  msg.textContent=label+'  ·  '+percent+' %';
 }
 // Start both transfers while the browser is still parsing the embedded engine.
-const files={'godot.wasm':'engine.bin?v=cbfe356cdb05','village.zip':'village.zip?v=bd408455eacf'};
+const files={'godot.wasm':'engine.bin?v=cbfe356cdb05','village.zip':'village.zip?v=38c0416aa112'};
 const store=Promise.resolve().then(()=>caches.open('kizili-start-v1')).catch(()=>null);
 async function readGameFile(url){
  const cache=await store;
@@ -1042,7 +1042,7 @@ function start(){
  if(!window.Engine||!window.DecompressionStream||!Engine.isWebGLAvailable(2))return fail('Нужен современный браузер с WebGL 2 и поддержкой распаковки gzip. Откройте ссылку в Safari или Chrome.');
  const guest=new URLSearchParams(location.search).get("guest")==="1";
  const engine=new Engine({args:guest?["--","--guest"]:[],canvas:cv,canvasResizePolicy:0,executable:'godot',mainPack:'village.zip',focusCanvas:true,
- fileSizes:{'godot.wasm':9564619,'village.zip':16565490},
+ fileSizes:{'godot.wasm':9564619,'village.zip':16565641},
  onProgress:(n,t)=>{if(t)report(Math.min(84,Math.floor(84*n/t)),n>=t?'Кизили-гурт':(n/1e6).toFixed(1)+' / '+(t/1e6).toFixed(1)+' МБ')},
  onPrint:(...args)=>{console.log(...args);const line=args.join(' ');if(line.includes('KIZILI_READY'))showGame();else if(line.startsWith('KIZILI_STAGE')){report(Number(line.split(' ')[1]),'Кизили-гурт')}},
  onPrintError:(...args)=>{console.error(...args);if(!ready&&/SCRIPT ERROR|Failed to load project|Couldn't load project/.test(args.join(' ')))fail(args.join(' ').slice(0,200))},

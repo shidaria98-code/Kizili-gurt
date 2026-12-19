@@ -1482,6 +1482,10 @@ func start_lane():
 			obj.visible=false
 			continue
 		if id.begins_with("Flowers") or id.begins_with("Grove") or id=="Hedge":village_art.roadside(self,obj)
+		# Угловатые травинки и кубики-цветы заменены нарисованными кустами того же стиля, что деревья.
+		if id.begins_with("Flowers") or id.begins_with("Grove"):
+			obj.visible=false
+			continue
 		if id=="Yards":village_art.pumpkin_beds(self,obj)
 		if id.begins_with("House_"):obj.material_override=lane_house
 		elif id=="Yards" or id=="Hedge" or id.begins_with("Flowers") or id.begins_with("Grove"):

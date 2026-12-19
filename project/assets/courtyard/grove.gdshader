@@ -29,5 +29,7 @@ void fragment(){
     if(leaf.a<.32 || show_tree<.01)discard;
     ALPHA=show_tree*smoothstep(.32,.58,leaf.a);
     float haze=smoothstep(25.,156.,length(VERTEX));
-    ALBEDO=mix(leaf.rgb*tint,vec3(.62,.72,.66),haze*.16);
+    vec3 c=leaf.rgb*tint;
+    c=mix(vec3(dot(c,vec3(.29,.56,.15))),c,.94)*vec3(.99,.98,.95);
+    ALBEDO=mix(c,vec3(.66,.70,.62),haze*.10);
 }
