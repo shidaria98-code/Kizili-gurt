@@ -1,8 +1,8 @@
 <!doctype html>
 <html lang="udm"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Кизили-гурт</title>
+<title>Кизили-гурт 0.8</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#173f35;color:#fff4d6;font:18px system-ui;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+*{box-sizing:border-box}body{margin:0;background:#173f35;color:#fff4d6;font:18px system-ui;overflow:hidden;overscroll-behavior:none;touch-action:none;user-select:none;-webkit-user-select:none}
 main,section,aside{position:fixed;inset:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);display:grid;place-items:center;text-align:center}
 canvas{display:block;width:100%;height:100%;position:absolute;outline:none;touch-action:none}
 section,aside{background:radial-gradient(ellipse at 50% 70%,#2b6555,#143c33);transition:opacity .5s}
@@ -11,25 +11,28 @@ progress{accent-color:#ffc35c;width:64%;height:15px}p{margin:10px auto;max-width
 aside,[hidden]{display:none}@media(orientation:portrait){aside{display:grid}}@keyframes breathe{50%{transform:translateY(-8px) rotate(12deg)}}@media(prefers-reduced-motion:reduce){b{animation:none}}
 </style>
 <main><canvas id="canvas" tabindex="0"></canvas></main>
-<section id="splash"><div><b>✦</b><h1>Кизили-гурт</h1><progress id="bar"></progress><p id="statusText">…</p><button hidden id="retry" onclick="location.reload()">Перезагрузить</button></div></section>
-<aside><div><b>↻</b><h1>Кизили-гурт</h1><p>Телефонэз берыкты</p><p lang="ru">Поверните телефон горизонтально</p></div></aside>
-<script src="godot.js?v=ac7a34aa8d29"></script>
+<section id="splash"><div><b>✦</b><h1>Кизили-гурт 0.8</h1><progress id="bar"></progress><p id="statusText">…</p><button hidden id="retry" onclick="location.reload()">Перезагрузить</button></div></section>
+<aside><div><b>↻</b><h1>Кизили-гурт 0.8</h1><p>Телефонэз берыкты</p><p lang="ru">Поверните телефон горизонтально</p></div></aside>
+<script src="godot.js?v=77682cfd27de"></script>
 <script>
 const cv=document.querySelector('canvas'),splash=document.querySelector('section'),msg=document.querySelector('#statusText'),bar=document.querySelector('progress');
 function fit(){const w=cv.clientWidth,h=cv.clientHeight,r=Math.min(devicePixelRatio,1440/Math.max(w,h));cv.width=Math.round(w*r);cv.height=Math.round(h*r)}
 fit();addEventListener('resize',fit);
+window.visualViewport?.addEventListener('resize',fit);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){fit();cv.focus()}});
 let ready=false;
-function fail(reason){if(ready)return;msg.textContent=reason;document.querySelector('#retry').hidden=false;bar.hidden=true}
+function fail(reason){if(ready)return;msg.textContent=String(reason).startsWith('Нужен')?reason:'Игра не загрузилась. Проверьте соединение и повторите попытку.';document.querySelector('#retry').hidden=false;bar.hidden=true}
 function showGame(){ready=true;cv.focus();splash.style.opacity=0;splash.style.pointerEvents='none';setTimeout(()=>splash.hidden=true,550)}
 function start(){
  if(!window.Engine||!Engine.isWebGLAvailable(2))return fail('Нужен браузер с поддержкой WebGL 2. Откройте ссылку в Safari или Chrome.');
- const engine=new Engine({canvas:cv,canvasResizePolicy:0,executable:'godot',mainPack:'village.zip',focusCanvas:true,
- fileSizes:{'godot.wasm':9564619,'village.zip':22595157,'illustrations.zip':9712479},
+ const guest=new URLSearchParams(location.search).get("demo")==="1";
+ const engine=new Engine({args:guest?["--","--guest"]:[],canvas:cv,canvasResizePolicy:0,executable:'godot',mainPack:'village.zip',focusCanvas:true,
+ fileSizes:{'godot.wasm':9564619,'village.zip':22600482,'illustrations.zip':9712479},
  onProgress:(n,t)=>{if(t){bar.max=t;bar.value=n;msg.textContent=Math.floor(100*n/t)+' %'}},
  onPrint:(...args)=>{console.log(...args);if(args.join(' ').includes('KIZILI_READY'))showGame()},
  onPrintError:(...args)=>{console.error(...args);if(!ready&&/SCRIPT ERROR|Failed to load project|Couldn't load project/.test(args.join(' ')))fail(args.join(' ').slice(0,200))},
  onExit:()=>fail('Не удалось запустить игру')});
- Promise.all([engine.init('godot'),engine.preloadFile('illustrations.zip','illustrations.zip')]).then(()=>engine.startGame()).catch(e=>fail(String(e)));
+ Promise.all([engine.init('godot'),engine.preloadFile('illustrations.zip','illustrations.zip')]).then(()=>engine.startGame({args:guest?["--","--guest"]:[]})).catch(e=>fail(String(e)));
  setTimeout(()=>fail('Загрузка занимает больше времени, чем обычно. Проверьте соединение.'),90000)
 }
 start();
