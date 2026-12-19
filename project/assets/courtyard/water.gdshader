@@ -3,6 +3,8 @@ render_mode unshaded,cull_disabled;
 uniform vec2 nest;
 uniform bool river;
 uniform bool crossing=false;
+uniform vec2 splash=vec2(9999.);
+uniform float splash_power=0.;
 varying vec2 p;
 void vertex(){
     p=(MODEL_MATRIX*vec4(VERTEX,1.)).xz;
@@ -18,7 +20,7 @@ float wash(vec2 q){
     return mix(mix(grain(i),grain(i+vec2(1,0)),f.x),mix(grain(i+vec2(0,1)),grain(i+1.),f.x),f.y);
 }
 void fragment(){
-    float t=TIME*.19;
+    float t=TIME*.34;
     float shore=length((p-vec2(240.,51.))/vec2(46.,53.));
     vec2 flow=mat2(vec2(.74,.67),vec2(-.67,.74))*p;
     if(river){
@@ -32,7 +34,9 @@ void fragment(){
     float wave=sin(flow.y*2.7+flow.x*.43-TIME*1.65+pool*3.)+.45*sin(flow.x*1.7+flow.y*4.+TIME*1.28);
     float band=river?abs(flow.x)/6.:shore;
     float edge=smoothstep(.72,1.,band);
-    flow.y+=wave*.12+.11*rings;
+    float foot=distance(p,splash);
+    float steps=sin(foot*9.-TIME*5.)*smoothstep(.1,.4,foot)*(1.-smoothstep(.5,2.8,foot))*splash_power;
+    flow.y+=wave*.17+.11*rings+.1*steps;
     float glint=pow(max(0.,cos(flow.y*5.+flow.x*.65+wave+pool*5.)),12.);
 
     float ripples=wash(flow*vec2(1.32,3.2)+vec2(t,pool*.75));
@@ -46,7 +50,7 @@ void fragment(){
     float sky=pow(1.-abs(dot(NORMAL,VIEW)),3.);
     water=mix(water,vec3(.53,.73,.81),.42*sky);
     water=mix(water,vec3(.35,.47,.29),edge*.32);
-    water+=vec3(.24,.23,.17)*(glint*smoothstep(.38,.8,ripples)+.56*rings+.13*wave);
+    water+=vec3(.24,.23,.17)*(glint*smoothstep(.38,.8,ripples)+.56*rings+.17*wave+.45*max(steps,0.));
     water+=vec3(.24,.23,.18)*smoothstep(.94,.99,band+.012*wave)*(1.-smoothstep(.99,1.,band))*brush;
     vec3 light=vec3(.94,.81,.49);
     if(crossing){

@@ -119,6 +119,12 @@ func ink(color):
 		palette[color]=m
 	return palette[color]
 
+# Мокрая одежда и обувь: тёмнее и с блеском до линии воды.
+func set_wet(amount,ground):
+	for m in palette.values():
+		m.set_shader_parameter("wet",amount)
+		m.set_shader_parameter("ground",ground)
+
 func joint(parent,p):
 	var node=Node3D.new()
 	parent.add_child(node)

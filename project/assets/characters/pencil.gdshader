@@ -3,8 +3,11 @@ render_mode cull_disabled;
 uniform bool locks;
 uniform bool fabric;
 uniform vec4 pigment : source_color;
+uniform float wet=0.;
+uniform float ground=0.;
 varying vec3 local;
-void vertex(){local=VERTEX;}
+varying float wy;
+void vertex(){local=VERTEX;wy=(MODEL_MATRIX*vec4(VERTEX,1.)).y;}
 float noise_at(vec2 p){
     vec3 n=fract(p.xyx*vec3(.1031,.103,.0973));
     n+=dot(n,n.yzx+33.33);
@@ -39,6 +42,8 @@ void fragment(){
         col*=1.+.052*(thread.x+thread.y)+.042*dye;
         col+=vec3(.04,.029,.017)*max(0.,thread.y)*tooth;
     }
+    float soak=wet*(1.-smoothstep(ground+.25+.75*wet,ground+.45+.75*wet,wy));
+    col=mix(col,col*vec3(.52,.58,.70),soak);
     ALBEDO=col;
-    ROUGHNESS=1.;
+    ROUGHNESS=mix(1.,.3,soak);
 }

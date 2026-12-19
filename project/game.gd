@@ -172,8 +172,24 @@ func setup_world():
 			n.visible=false
 			continue
 		if String(n.name)=="Valley":paint_land(n)
-		if String(n.name) in ["Pond","River","Boat"]:
+		if String(n.name)=="Boat":
+			n.visible=false
+			continue
+		if String(n.name)=="Marsh":
+			var box=n.global_transform*n.get_aabb()
+			marsh_center=Vector2(box.get_center().x,box.get_center().z)
+			marsh_radius=maxf(box.size.x,box.size.z)*.5
+			marsh_paint=ShaderMaterial.new()
+			marsh_paint.shader=preload("res://assets/courtyard/marsh.gdshader")
+			marsh_paint.set_shader_parameter("center",marsh_center)
+			marsh_paint.set_shader_parameter("radius",marsh_radius)
+			water_mats.append(marsh_paint)
+			n.material_override=marsh_paint
+			n.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			continue
+		if String(n.name) in ["Pond","River"]:
 			var water_paint=ShaderMaterial.new()
+			water_mats.append(water_paint)
 			water_paint.shader=preload("res://assets/courtyard/water.gdshader")
 			water_paint.set_shader_parameter("river",String(n.name)=="River")
 			water_paint.set_shader_parameter("nest",loc("pond")+Vector2(0,2))
@@ -183,7 +199,7 @@ func setup_world():
 			village_art.path_strip(n)
 			n.material_override=road_material
 		var key=String(n.name).trim_suffix("_roof")
-		if key in ["home","club","press"]:
+		if key in ["home","club","press","mill","obs","station"]:
 			n.visible=false
 			continue
 		if sites.has(key) and building(key):
@@ -197,6 +213,7 @@ func setup_world():
 		if sites.has(n.name) and not building(String(n.name)):
 			n.visible=false
 	preload("res://yard_details.gd").batch(self,self,"meadow",village_art.verges,.028)
+	preload("res://landmarks.gd").marsh(self)
 	var env=WorldEnvironment.new()
 	env.environment=Environment.new()
 	env.environment.background_mode=Environment.BG_SKY
@@ -231,7 +248,8 @@ func setup_world():
 					shape(facades[k],anchor+Vector3(side*.19,0,0),Vector3(.12,2.64,.11),"f3e5c7")
 					shape(facades[k],anchor+Vector3(side*.19,.39,0),Vector3(.12,.13,1.94),"f3e5c7")
 					shape(facades[k],anchor+Vector3(side*.11,1.54,0),Vector3(.42,.22,2.48),"f3e5c7")
-		if building(k) and not k in ["home","club","press"]:
+		if k in ["mill","obs","station"]:preload("res://landmarks.gd").build(self,k,center)
+		if building(k) and not k in ["home","club","press","mill","obs","station"]:
 			var a=extent(k)
 			for side in [-1,1]:
 				var front=center+Vector3(0,0,side*(a*.75+.09))
@@ -1158,8 +1176,7 @@ func orbit(dt):
 func stream(z):return 155+11*sin(z/39)
 func can_walk(p):
 	if abs(p.x)>350 or abs(p.y)>228:return false
-	if abs(p.x-stream(p.y))<6 and abs(p.y+64)>2.1 and abs(p.y-135)>2.1:return false
-	if ((p-Vector2(240,51))/Vector2(46,53)).length()<1.0:return false
+	if wade_depth(p)>SHALLOW:return false
 	for k in sites:
 		if not building(k):continue
 		var a=extent(k)
@@ -1205,6 +1222,24 @@ func setup_grid():
 				if grid.get_point_weight_scale(c+offset)>1.0:grid.set_point_weight_scale(c+offset,1.15)
 	for i in 12:
 		trails.append(shape(self,Vector3.ZERO,Vector3(.51,.21,.51),"ffe59c",1))
+const SHALLOW=1.0
+var marsh_center=Vector2(9999,9999)
+var marsh_radius=14.
+var marsh_paint
+var water_mats=[]
+var wet=0.
+# Глубина воды под ногами в метрах от кромки: больше нуля — уже в воде.
+func wade_depth(p):
+	var d=-99.
+	if abs(p.y+64)>2.1 and abs(p.y-135)>2.1:d=6.-abs(p.x-stream(p.y))
+	d=maxf(d,(1.-((p-Vector2(240,51))/Vector2(46,53)).length())*46.)
+	return d
+# Болото Нюр: ходить можно, но мокро везде, кроме настила.
+func marsh_wet(p):
+	var c=marsh_center
+	if p.distance_to(c)>marsh_radius*.92:return 0.
+	if abs(p.x-c.x)<1.3 and p.y>c.y-2. and p.y<c.y+marsh_radius+1.:return 0.
+	return 1.
 func water(p):
 	if abs(p.x-stream(p.y))<6 and abs(p.y+64)>2.1 and abs(p.y-135)>2.1:return true
 	return ((p-Vector2(240,51))/Vector2(46,53)).length()<1
@@ -1368,6 +1403,13 @@ func _process(dt):
 		stride+=pos.distance_to(start)*(1. if riding else lerpf(Walker.WALK_PHASE,Walker.RUN_PHASE,walker.running_mix))
 	walker.attend(dt,turn_angle,false)
 	walker.pose(dt,stride,pos!=start,riding,running)
+	var in_water=wade_depth(pos)>-.9 or marsh_wet(pos)>0.
+	wet=move_toward(wet,1. if in_water else 0.,dt*(1.6 if in_water else .06))
+	walker.set_wet(wet,height(pos))
+	var splashing=in_water and pos!=start
+	for m in water_mats:
+		m.set_shader_parameter("splash",pos)
+		m.set_shader_parameter("splash_power",1. if splashing else 0.)
 	update_world(dt)
 	timer+=dt
 	if timer>4:timer=0;save_game()
