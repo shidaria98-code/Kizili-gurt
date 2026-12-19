@@ -4,7 +4,7 @@ const SAVE="user://kizili07.json"
 const OLD_SAVE="user://kizili06.json"
 const PAPER=Color("fff9e9")
 # Параметры «лука» мира. Меняйте здесь, чтобы подкрутить свет.
-const LOOK={"sun":.82,"shadow":.58,"ambient":"fff1dc","ambient_energy":.46}
+const LOOK={"sun":.70,"shadow":.55,"ambient":"f6ead8","ambient_energy":.44}
 const INK=Color("173f35")
 const GOLD=Color("f6c95d")
 const STEPS=["press","pond","bank","pond","home"]

@@ -3,7 +3,7 @@ render_mode unshaded;
 // Параметры вида. Меняйте здесь.
 const float BLUR=.07;
 const float INK_EDGE=.12;
-const float SATURATION=1.12;
+const float SATURATION=.98;
 const float GRAIN=.022;
 uniform sampler2D canvas : hint_screen_texture, filter_linear, repeat_disable;
 float tooth(vec2 p){

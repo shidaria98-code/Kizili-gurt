@@ -53,7 +53,7 @@ void fragment(){
 	if(local.z<-.28){
 		vec2 q=vec2(abs(p.x),p.y);
 		float blush=length((q-vec2(.232,-.102+.018*smile))/vec2(.171,.109));
-		skin=mix(skin,vec3(.94,.196,.146),(.235+.095*character.x+.1*speck+.095*wash)*(1.-smoothstep(.07,1.26,blush+.1*wash)));
+		skin=mix(skin,vec3(.94,.196,.146),(.17+.07*character.x+.1*speck+.095*wash)*(1.-smoothstep(.07,1.26,blush+.1*wash)));
 		skin=mix(skin,vec3(.69,.343,.285),.21*smoothstep(.22,.48,-p.y)+.11*dab((q-vec2(.055,-.034))/vec2(.029,.083)));
 		skin+=vec3(.054,.06,.044)*dab((q-vec2(.18,-.07))/vec2(.088,.036));
 		for(int j=0;j<6;j++){

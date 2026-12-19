@@ -84,7 +84,7 @@ var torso=Node3D.new()
 var clock=0.
 var palette={}
 # Размер головы относительно тела: 1.0 было слишком кукольно.
-const HEAD_SCALE=.91
+const HEAD_SCALE=.85
 const SKIN="efb180"
 const INK="412f32"
 const HONEY="efa936"
@@ -266,7 +266,7 @@ func build(is_girl,style,is_friend=false,portrait_id=""):
 	var glint=Color(hair).lerp(Color("ffd092"),.16).to_html(false)
 	hair_paints=[hair,glint]
 	torso.position.y=LIFT
-	torso.scale=Vector3(.835,1.,.86)
+	torso.scale=Vector3(.80,1.,.84)
 	oval(torso,Vector3(0,1.767,-.024),Vector3(.126,.218,.14),"dd9873")
 	head=joint(torso,Vector3(0,2.073 if companion else 2.107,-.024))
 	head.scale=(Vector3(.586,.628,.627) if is_girl else Vector3(.605,.634,.646))*HEAD_SCALE
@@ -423,8 +423,8 @@ func build(is_girl,style,is_friend=false,portrait_id=""):
 		var sleeve=CREAM if outfit in [2,4] else coat
 		arm.rotation.z=s*.102
 		arm.rotation.x=-.11
-		oval(arm,Vector3(0,-.083,0),Vector3(.115,.161,.112),sleeve)
-		cloth(arm,-.256,.305,.115,.098,sleeve)
+		oval(arm,Vector3(0,-.083,0),Vector3(.106,.161,.104),sleeve)
+		cloth(arm,-.256,.305,.106,.09,sleeve)
 		oval(arm,Vector3(0,-.4,0),Vector3(.092,.099,.09),sleeve)
 		var elbow=joint(arm,Vector3(0,-.405,0))
 		elbows.append(elbow)
@@ -433,7 +433,7 @@ func build(is_girl,style,is_friend=false,portrait_id=""):
 		oval(elbow,Vector3(0,-.308,0),Vector3(.099,.05,.093),HONEY)
 		var hand=joint(elbow,Vector3(0,-.408,0))
 		hands.append(hand)
-		oval(hand,Vector3(0,.026,0),Vector3(.059,.09,.078),SKIN)
+		oval(hand,Vector3(0,.026,0),Vector3(.064,.098,.07),SKIN)
 		var thumb=joint(hand,Vector3(-.028*s,.041,-.052))
 		thumbs.append(thumb)
 		oval(thumb,Vector3(0,-.044,0),Vector3(.029,.059,.03),SKIN)

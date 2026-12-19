@@ -74,7 +74,7 @@ void fragment(){
             base=mix(base,vec3(.49,.19,.075),.41+.24*brush);
         }
         if(garden && COLOR.g>COLOR.r && COLOR.b<COLOR.r){
-            base=mix(base,vec3(.19,.30,.08),.14);
+            base=mix(base,vec3(.20,.28,.10),.14);
         }
         if(garden && COLOR.g>COLOR.r && COLOR.b>COLOR.r && abs(p.y-10.6)<.42){
             base+=vec3(.018,.138,.117)*(.76+.36*wash(st*vec2(16.,1.)));
@@ -104,8 +104,8 @@ void fragment(){
         float fleck=wash(p*vec2(12.,20.));
         float f=.51*blot+.30*stroke+.19*fleck;
         float patch=wash(p*.086);
-        vec3 meadow=mix(vec3(.15,.31,.09),vec3(.56,.68,.20),patch*.69+.31*f);
-        meadow=mix(meadow,mix(vec3(.15,.29,.08),vec3(.50,.64,.21),f),weight*.72);
+        vec3 meadow=mix(vec3(.19,.27,.11),vec3(.40,.47,.20),patch*.69+.31*f);
+        meadow=mix(meadow,mix(vec3(.19,.26,.11),vec3(.38,.45,.20),f),weight*.72);
         meadow*=.75+.32*f+.17*stroke;
         base=meadow;
         if(road){
