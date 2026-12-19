@@ -143,7 +143,7 @@ const Preloader = /** @constructor */ function () { // eslint-disable-line no-un
 			loaded: 0,
 			done: false,
 		};
-		return fetch(file==='godot.wasm'?'engine.bin':(file==='village.zip'||file==='illustrations.zip')?file+'?v=77682cfd27de':file).then(function (response) {
+		return fetch(file==='godot.wasm'?'engine.bin':(file==='village.zip'||file==='illustrations.zip')?file+'?v=4a7907e916e6':file).then(function (response) {
 			if (!response.ok) {
 				return Promise.reject(new Error(`Failed loading file '${file}'`));
 			}
