@@ -3,6 +3,8 @@ const ROOT="res://data/"
 const SAVE="user://kizili07.json"
 const OLD_SAVE="user://kizili06.json"
 const PAPER=Color("fff9e9")
+# Параметры «лука» мира. Меняйте здесь, чтобы подкрутить свет.
+const LOOK={"sun":.82,"shadow":.58,"ambient":"fff1dc","ambient_energy":.46}
 const INK=Color("173f35")
 const GOLD=Color("f6c95d")
 const STEPS=["press","pond","bank","pond","home"]
@@ -1247,14 +1249,12 @@ func update_world(dt):
 	hero.position=at(pos,.68)
 	var aim=hero.position+Vector3.UP*1.35
 	var local_light=1.-smoothstep(13.,35.,pos.distance_to(loc("home")))
-	sun.light_energy=lerpf(.49,.43,local_light)
-	sun.shadow_opacity=lerpf(.49,.44,local_light)
-	sky_env.ambient_light_color=Color("e2e8ee").lerp(Color("d9e3ed"),local_light)
-	sky_env.ambient_light_energy=lerpf(.72,.76,local_light)
-	sky_env.fog_enabled=true
-	sky_env.fog_light_color=Color("d4d8ce")
-	sky_env.fog_density=lerpf(.0036,.0039,local_light)
-	sky_env.fog_sky_affect=.26
+	# Чистый тёплый свет: солнце даёт объём, окружение лишь подсвечивает тени. Туман выключен.
+	sun.light_energy=lerpf(LOOK.sun,LOOK.sun-.04,local_light)
+	sun.shadow_opacity=lerpf(LOOK.shadow,LOOK.shadow-.05,local_light)
+	sky_env.ambient_light_color=Color(LOOK.ambient)
+	sky_env.ambient_light_energy=lerpf(LOOK.ambient_energy,LOOK.ambient_energy+.03,local_light)
+	sky_env.fog_enabled=false
 	var yard=(1.0-smoothstep(10.,21.,pos.distance_to(loc("home"))))*smoothstep(.15,.83,cos(yaw))
 	manual_blend=lerpf(manual_blend,1. if orbit_pitch>=0. else 0.,1.-exp(-8.*dt))
 	aim.y+=yard*2.7*smoothstep(6.,16.,dist)*(1.-manual_blend)

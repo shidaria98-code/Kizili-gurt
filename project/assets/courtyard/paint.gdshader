@@ -48,8 +48,8 @@ void fragment(){
     }
     if(garden || house){
         float gray=dot(base,vec3(.29,.55,.16));
-        base=mix(base,vec3(gray),house?.10:.26);
-        base=base*vec3(.89,.88,.84)+vec3(.078,.073,.064);
+        base=mix(base,vec3(gray),house?.0:.05);
+        base=base*vec3(.98,.97,.94)+vec3(.016,.014,.012);
         vec2 st=vec2(wp.x+wp.z*.67,wp.y+wp.z*.43);
         float grain=wash(st*vec2(12.,23.))-.5;
         float brush=wash(st*vec2(2.4,6.6))-.5;
@@ -64,7 +64,7 @@ void fragment(){
                 float bevel=.71+.29*smoothstep(.02,.31,line)-.13*smoothstep(.71,1.,line);
                 base=(vec3(.16,.069,.032)+timber_ink*vec3(.64,.42,.27))*bevel*(1.+.17*brush+.12*grain);
             }else{
-                base=mix(base,vec3(.42,.59,.65),.23);
+                base=mix(base,vec3(.42,.62,.66),.10);
             }
         }
         if(house && COLOR.r>COLOR.g*1.7){
@@ -74,7 +74,7 @@ void fragment(){
             base=mix(base,vec3(.49,.19,.075),.41+.24*brush);
         }
         if(garden && COLOR.g>COLOR.r && COLOR.b<COLOR.r){
-            base=mix(base,vec3(.19,.28,.08),.29);
+            base=mix(base,vec3(.19,.30,.08),.14);
         }
         if(garden && COLOR.g>COLOR.r && COLOR.b>COLOR.r && abs(p.y-10.6)<.42){
             base+=vec3(.018,.138,.117)*(.76+.36*wash(st*vec2(16.,1.)));
@@ -94,7 +94,7 @@ void fragment(){
         }
     }else if(house){
         vec2 uv=vec2(wp.x+wp.z,wp.y);
-        base=base*.84+vec3(.063,.061,.069);
+        base=base*.96+vec3(.014,.014,.016);
         float warp=wash(uv*vec2(.72,4.))*.19;
         uv.y+=warp*.18+.016*sin(uv.x*2.7+wp.y);
         base*=.82+.19*wash(uv*vec2(1.7,19.))+.18*wash(uv*vec2(4.,62.));
@@ -104,8 +104,8 @@ void fragment(){
         float fleck=wash(p*vec2(12.,20.));
         float f=.51*blot+.30*stroke+.19*fleck;
         float patch=wash(p*.086);
-        vec3 meadow=mix(vec3(.115,.19,.092),vec3(.49,.45,.155),patch*.69+.31*f);
-        meadow=mix(meadow,mix(vec3(.115,.175,.073),vec3(.41,.44,.20),f),weight*.72);
+        vec3 meadow=mix(vec3(.15,.31,.09),vec3(.56,.68,.20),patch*.69+.31*f);
+        meadow=mix(meadow,mix(vec3(.15,.29,.08),vec3(.50,.64,.21),f),weight*.72);
         meadow*=.75+.32*f+.17*stroke;
         base=meadow;
         if(road){
@@ -123,7 +123,7 @@ void fragment(){
         vec2 uv=vec2(dot(wp.xz,vec2(-axis.y,axis.x)),dot(wp.xz,axis))/1024.+.5;
         uv+=.00013*vec2(sin(TIME*.84+wp.z),cos(TIME*.68+wp.x));
         float shade=textureLod(shade_map,uv,0.65).r;
-        base*=mix(vec3(1.),vec3(.39,.51,.69),shade);
+        base*=mix(vec3(1.),vec3(.52,.58,.78),shade);
     }
     ALBEDO=base;
     ROUGHNESS=1.;

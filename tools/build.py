@@ -11,6 +11,14 @@ SRC = os.path.join(ROOT, "project")
 ZIP = os.path.join(ROOT, "village.zip")
 HTML = os.path.join(ROOT, "index.html")
 
+def skip(rel):
+    """Служебные файлы редактора Godot в пакет не кладём."""
+    if rel == ".gitignore":
+        return True
+    if rel.startswith(".godot/"):
+        return rel != ".godot/global_script_class_cache.cfg"
+    return rel.endswith(".uid") or rel.endswith(".import")
+
 def main():
     old_order = []
     if os.path.exists(ZIP):
@@ -19,7 +27,10 @@ def main():
     present = []
     for d, _, files in os.walk(SRC):
         for f in files:
-            present.append(os.path.relpath(os.path.join(d, f), SRC).replace(os.sep, "/"))
+            rel = os.path.relpath(os.path.join(d, f), SRC).replace(os.sep, "/")
+            if skip(rel):
+                continue
+            present.append(rel)
     present_set = set(present)
     order = [n for n in old_order if n in present_set] + sorted(present_set - set(old_order))
     tmp = ZIP + ".tmp"

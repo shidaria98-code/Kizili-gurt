@@ -1,0 +1,5 @@
+# Служебные файлы редактора Godot: не нужны в репозитории и не должны попадать в village.zip
+.godot/*
+!.godot/global_script_class_cache.cfg
+*.uid
+*.import
