@@ -83,6 +83,8 @@ var face=ShaderMaterial.new()
 var torso=Node3D.new()
 var clock=0.
 var palette={}
+# Размер головы относительно тела: 1.0 было слишком кукольно.
+const HEAD_SCALE=.91
 const SKIN="efb180"
 const INK="412f32"
 const HONEY="efa936"
@@ -211,7 +213,7 @@ func character(speed,smile,shape,eyes):
 	base_smile=smile
 	expression=shape
 	# Keep the skull, ears, hairline and cap together at every viewing angle.
-	var skull=Vector3(.586,.628,.627) if girl else Vector3(.605,.634,.646)
+	var skull=(Vector3(.586,.628,.627) if girl else Vector3(.605,.634,.646))*HEAD_SCALE
 	head.scale=skull*Vector3(1.+shape.x*.134,1.-shape.x*.064+shape.y*.051,1.+shape.z*.115)
 	iris=Color(eyes)
 	face.set_shader_parameter("character",shape)
@@ -267,7 +269,7 @@ func build(is_girl,style,is_friend=false,portrait_id=""):
 	torso.scale=Vector3(.835,1.,.86)
 	oval(torso,Vector3(0,1.767,-.024),Vector3(.126,.218,.14),"dd9873")
 	head=joint(torso,Vector3(0,2.073 if companion else 2.107,-.024))
-	head.scale=Vector3(.586,.628,.627) if is_girl else Vector3(.605,.634,.646)
+	head.scale=(Vector3(.586,.628,.627) if is_girl else Vector3(.605,.634,.646))*HEAD_SCALE
 	if portrait_id=="":portrait_id="friend" if companion else ("girl" if girl else "boy")
 	var cheeks=part(head,portrait_mesh(portrait_id),Vector3.ZERO,SKIN)
 	cheeks.scale=Vector3(1.,1.055,.94)

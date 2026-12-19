@@ -13,12 +13,14 @@ float noise_at(vec2 p){
 void fragment(){
     vec2 p=local.xy+local.z*vec2(.34,.18);
     float rim=1.-abs(dot(NORMAL,VIEW));
-    float tooth=noise_at(floor(p*131.));
-    float t=(p.y+.53*p.x)*166.+sin(p.x*10.)+.65*tooth;
+    float tooth=noise_at(floor(p*96.));
+    float t=(p.y+.53*p.x)*104.+sin(p.x*10.)+.65*tooth;
+    // Гуашевая пятнистость: цвет слегка «дышит», как мазок кистью.
+    float wash=sin(p.x*9.+2.*sin(p.y*7.))*sin(p.y*8.+2.*sin(p.x*5.));
     float stroke=sin(t)*clamp(1.-fwidth(t)*.32,0.,1.);
     vec3 col=pigment.rgb;
-    col*=1.+.11*(tooth-.5)+.095*stroke;
-    col=mix(col,vec3(.115,.055,.092),smoothstep(.42,.91,rim)*.56);
+    col*=1.+.10*(tooth-.5)+.12*stroke+.055*wash;
+    col=mix(col,vec3(.19,.085,.075),smoothstep(.50,.93,rim)*.42);
     if(locks){
         // Follow the crown around the sides instead of slicing across the profile.
         float angle=atan(local.x+.0001,-local.z);
