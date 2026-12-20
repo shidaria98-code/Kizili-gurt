@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="udm"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Кизили-гурт 0.8</title>
+<title>Кизили-гурт 0.9</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#173f35;color:#fff4d6;font:18px system-ui;overflow:hidden;overscroll-behavior:none;touch-action:none;user-select:none;-webkit-user-select:none}
 main,section,aside{position:fixed;inset:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);display:grid;place-items:center;text-align:center}
@@ -11,8 +11,8 @@ progress{accent-color:#ffc35c;width:64%;height:15px}p{margin:10px auto;max-width
 aside,[hidden]{display:none}@media(orientation:portrait){aside{display:grid}}@keyframes breathe{50%{transform:translateY(-8px) rotate(12deg)}}@media(prefers-reduced-motion:reduce){b{animation:none}}
 </style>
 <main><canvas id="canvas" tabindex="0"></canvas></main>
-<section id="splash"><div><b>✦</b><h1>Кизили-гурт 0.8</h1><progress id="bar"></progress><p id="statusText">…</p><button hidden id="retry" onclick="location.reload()">Перезагрузить</button></div></section>
-<aside><div><b>↻</b><h1>Кизили-гурт 0.8</h1><p>Телефонэз берыкты</p><p lang="ru">Поверните телефон горизонтально</p></div></aside>
+<section id="splash"><div><b>✦</b><h1>Кизили-гурт 0.9</h1><progress id="bar"></progress><p id="statusText">…</p><button hidden id="retry" onclick="location.reload()">Перезагрузить</button></div></section>
+<aside><div><b>↻</b><h1>Кизили-гурт 0.9</h1><p>Телефонэз берыкты</p><p lang="ru">Поверните телефон горизонтально</p></div></aside>
 
 <script>
 const cv=document.querySelector('canvas'),splash=document.querySelector('section'),msg=document.querySelector('#statusText'),bar=document.querySelector('progress');
@@ -37,17 +37,37 @@ function report(percent,label){
  msg.textContent=label+'  ·  '+percent+' %';
 }
 // Start both transfers while the browser is still parsing the embedded engine.
-const files={'godot.wasm':'engine.bin?v=cbfe356cdb05','village.zip':'village.zip?v=8da3fb8a1283'};
+const files={'godot.wasm':'engine.bin?v=cbfe356cdb05','village.zip':'village.zip?v=1b51482ac623'};
 const store=Promise.resolve().then(()=>caches.open('kizili-start-v1')).catch(()=>null);
+async function reuseAssets(cache,url){
+ const current=new URL(url,location.href);
+ const old=(await cache.keys()).find(r=>new URL(r.url).pathname===current.pathname);
+ if(!old||!crypto.subtle)return;
+ const previous=await cache.match(old);
+ if(previous.headers.get('X-Kizili-Art')!=='a78ffd852495f42f')return;
+ const tail=await fetch('update.bin?v=1b51482ac623');
+ if(!tail.ok)return;
+ const data=new Blob([(await previous.blob()).slice(0,13446879),await tail.blob()]);
+ const hash=await crypto.subtle.digest('SHA-256',await data.arrayBuffer());
+ if(Array.from(new Uint8Array(hash),x=>x.toString(16).padStart(2,'0')).join('')!=='1b51482ac623297b850a0d671c911d88ff92a81bcb502f2964cb437239492111')return;
+ return new Response(data,{headers:{'Content-Length':String(data.size)}});
+}
 async function readGameFile(url){
  const cache=await store;
  if(cache){
   const hit=await cache.match(url).catch(()=>null);
   if(hit)return hit;
  }
- const response=await fetch(url);
+ const pack=url===files['village.zip'];
+ const patched=cache&&pack&&await reuseAssets(cache,url).catch(()=>null);
+ const response=patched||await fetch(url);
  if(response.ok&&cache){
-  const copy=response.clone();
+  let copy=response.clone();
+  if(pack){
+   const headers=new Headers(copy.headers);
+   headers.set('X-Kizili-Art','a78ffd852495f42f');
+   copy=new Response(copy.body,{headers});
+  }
   cache.put(url,copy).then(async()=>{
    const current=new URL(url,location.href);
    for(const req of await cache.keys()){
@@ -1036,13 +1056,13 @@ if (typeof window !== 'undefined') {
 }
 </script>
 <script>
-function fail(reason){if(ready)return;failed=true;msg.textContent=String(reason).startsWith('Нужен')?reason:'Игра не загрузилась. Проверьте соединение и повторите попытку.';document.querySelector('#retry').hidden=false;bar.hidden=true}
+function fail(reason){if(ready)return;store.then(c=>c&&Promise.all(Object.values(files).map(url=>c.delete(url)))).catch(()=>{});failed=true;msg.textContent=String(reason).startsWith('Нужен')?reason:'Игра не загрузилась. Проверьте соединение и повторите попытку.';document.querySelector('#retry').hidden=false;bar.hidden=true}
 function showGame(){ready=true;cv.focus();splash.style.opacity=0;splash.style.pointerEvents='none';setTimeout(()=>splash.hidden=true,550)}
 function start(){
  if(!window.Engine||!window.DecompressionStream||!Engine.isWebGLAvailable(2))return fail('Нужен современный браузер с WebGL 2 и поддержкой распаковки gzip. Откройте ссылку в Safari или Chrome.');
  const guest=new URLSearchParams(location.search).get("guest")==="1";
  const engine=new Engine({args:guest?["--","--guest"]:[],canvas:cv,canvasResizePolicy:0,executable:'godot',mainPack:'village.zip',focusCanvas:true,
- fileSizes:{'godot.wasm':9564619,'village.zip':17640572},
+ fileSizes:{'godot.wasm':9564619,'village.zip':13592957},
  onProgress:(n,t)=>{if(t)report(Math.min(84,Math.floor(84*n/t)),n>=t?'Кизили-гурт':(n/1e6).toFixed(1)+' / '+(t/1e6).toFixed(1)+' МБ')},
  onPrint:(...args)=>{console.log(...args);const line=args.join(' ');if(line.includes('KIZILI_READY'))showGame();else if(line.startsWith('KIZILI_STAGE')){report(Number(line.split(' ')[1]),'Кизили-гурт')}},
  onPrintError:(...args)=>{console.error(...args);if(!ready&&/SCRIPT ERROR|Failed to load project|Couldn't load project/.test(args.join(' ')))fail(args.join(' ').slice(0,200))},
