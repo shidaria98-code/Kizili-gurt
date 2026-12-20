@@ -179,6 +179,7 @@ func setup_world():
 			var box=n.global_transform*n.get_aabb()
 			marsh_center=Vector2(box.get_center().x,box.get_center().z)
 			marsh_radius=maxf(box.size.x,box.size.z)*.5
+			marsh_level=box.position.y+box.size.y
 			marsh_paint=ShaderMaterial.new()
 			marsh_paint.shader=preload("res://assets/courtyard/marsh.gdshader")
 			marsh_paint.set_shader_parameter("center",marsh_center)
@@ -199,7 +200,7 @@ func setup_world():
 			village_art.path_strip(n)
 			n.material_override=road_material
 		var key=String(n.name).trim_suffix("_roof")
-		if key in ["home","club","press","mill","obs","station"]:
+		if key in ["home","club","press","mill","obs","station","farm"]:
 			n.visible=false
 			continue
 		if sites.has(key) and building(key):
@@ -248,8 +249,8 @@ func setup_world():
 					shape(facades[k],anchor+Vector3(side*.19,0,0),Vector3(.12,2.64,.11),"f3e5c7")
 					shape(facades[k],anchor+Vector3(side*.19,.39,0),Vector3(.12,.13,1.94),"f3e5c7")
 					shape(facades[k],anchor+Vector3(side*.11,1.54,0),Vector3(.42,.22,2.48),"f3e5c7")
-		if k in ["mill","obs","station"]:preload("res://landmarks.gd").build(self,k,center)
-		if building(k) and not k in ["home","club","press","mill","obs","station"]:
+		if k in ["mill","obs","station","farm"]:preload("res://landmarks.gd").build(self,k,center)
+		if building(k) and not k in ["home","club","press","mill","obs","station","farm"]:
 			var a=extent(k)
 			for side in [-1,1]:
 				var front=center+Vector3(0,0,side*(a*.75+.09))
@@ -993,7 +994,7 @@ func card(k):
 		modal("izba")
 		interior=preload("res://izba.gd").new()
 		add_child(interior)
-		interior.build(self)
+		interior.build(self,k)
 		interior.enter(self,k)
 		return
 	modal("card")
@@ -1225,6 +1226,7 @@ func setup_grid():
 const SHALLOW=1.0
 var marsh_center=Vector2(9999,9999)
 var marsh_radius=14.
+var marsh_level=0.
 var marsh_paint
 var water_mats=[]
 var wet=0.

@@ -64,6 +64,7 @@ static func build(game,key,center):
 			root.rotation.y=-PI*.3
 		"obs":observatory(root)
 		"station":station(root)
+		"farm":farm(root)
 	return root
 
 # Шатровая ветряная мельница: восьмигранный сруб, расширяющийся книзу,
@@ -172,42 +173,185 @@ static func station(root):
 	for i in range(-14,15):
 		box(root,Vector3(i*1.05,.1,10.),Vector3(.35,.14,2.3),LOG_DARK)
 
-# Болото Нюр: тёмная вода с ряской, кочки, камыш и деревянный настил
-# с площадкой для наблюдения за птицами.
+# Болото Нюр: нарисованные камыш, кочки и кувшинки стоят прямо в воде,
+# а деревянный настил идёт на сваях к навесу для наблюдения за птицами.
+static func sprite_material(game,name):
+	var image=Image.load_from_file(game.ROOT+"yard/"+name+".webp")
+	image.generate_mipmaps()
+	var m=StandardMaterial3D.new()
+	m.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	m.alpha_scissor_threshold=.45
+	m.cull_mode=BaseMaterial3D.CULL_DISABLED
+	m.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	m.albedo_texture=ImageTexture.create_from_image(image)
+	m.albedo_color=Color(.97,.96,.92)
+	return m
+
+static func scatter(root,mesh,material,transforms):
+	var mm=MultiMesh.new()
+	mm.transform_format=MultiMesh.TRANSFORM_3D
+	mm.mesh=mesh
+	mm.instance_count=transforms.size()
+	for i in transforms.size():mm.set_instance_transform(i,transforms[i])
+	var inst=MultiMeshInstance3D.new()
+	inst.multimesh=mm
+	inst.material_override=material
+	inst.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(inst)
+
 static func marsh(game):
 	var c=game.marsh_center
 	var R=game.marsh_radius
-	var ground=game.height(c)
+	var water=game.marsh_level
 	var root=Node3D.new()
-	root.position=Vector3(c.x,ground+.07,c.y)
+	root.position=Vector3(c.x,water,c.y)
 	game.add_child(root)
 	var rng=RandomNumberGenerator.new()
 	rng.seed=41
-	for i in int(R*3.):
-		var a=rng.randf()*TAU
-		var d=sqrt(rng.randf())*R*.9
-		var p=Vector3(cos(a)*d,0,sin(a)*d)
-		if abs(p.x)<2.0 and p.z>-2.:continue
-		piece(root,SphereMesh.new(),p+Vector3(0,.05,0),Vector3(rng.randf_range(.8,1.7),.5,rng.randf_range(.8,1.7)),["52662f","6b7a38","4a5a2a"][i%3])
-	for i in int(R*5.):
+	var upright=QuadMesh.new()
+	upright.size=Vector2(1,1)
+	upright.center_offset=Vector3(0,.5,0)
+	var flat=PlaneMesh.new()
+	flat.size=Vector2(1,1)
+	var reeds=[]
+	var tufts=[]
+	var pads=[]
+	for i in int(R*7.):
 		var a=rng.randf()*TAU
 		var d=sqrt(rng.randf())*R*.93
-		var p=Vector3(cos(a)*d,0,sin(a)*d)
-		if abs(p.x)<2.0 and p.z>-2.:continue
-		var h=rng.randf_range(1.6,2.8)
-		var lean=Vector3(rng.randf_range(-.12,.12),0,rng.randf_range(-.12,.12))
-		round_tube(root,p,p+Vector3(0,h,0)+lean*h,.04,"7a8a3e")
-		if i%2==0:round_tube(root,p+Vector3(0,h*.62,0)+lean*h*.62,p+Vector3(0,h*.88,0)+lean*h*.88,.11,"6b3f22")
+		var p=Vector3(cos(a)*d,-.12,sin(a)*d)
+		if abs(p.x)<2.3 and p.z>-3.:continue
+		var edge=d/R
+		var size=rng.randf_range(1.5,2.6)*(1.1-.3*edge)
+		for k in 2:
+			var b=Basis(Vector3.UP,rng.randf()*PI+k*PI*.5)*Basis.from_scale(Vector3(size*.9,size*1.15,1))
+			reeds.append(Transform3D(b,p))
+	for i in int(R*4.):
+		var a=rng.randf()*TAU
+		var d=sqrt(rng.randf())*R*.9
+		var p=Vector3(cos(a)*d,-.1,sin(a)*d)
+		if abs(p.x)<2.3 and p.z>-3.:continue
+		var size=rng.randf_range(.9,1.6)
+		for k in 2:
+			var b=Basis(Vector3.UP,rng.randf()*PI+k*PI*.5)*Basis.from_scale(Vector3(size*1.3,size*.8,1))
+			tufts.append(Transform3D(b,p))
+	for i in int(R*2.2):
+		var a=rng.randf()*TAU
+		var d=sqrt(rng.randf())*R*.85
+		var p=Vector3(cos(a)*d,.045,sin(a)*d)
+		if abs(p.x)<2.3 and p.z>-3.:continue
+		var size=rng.randf_range(2.2,3.6)
+		pads.append(Transform3D(Basis(Vector3.UP,rng.randf()*TAU)*Basis.from_scale(Vector3(size,1,size)),p))
+	scatter(root,upright,sprite_material(game,"reeds"),reeds)
+	scatter(root,upright,sprite_material(game,"tussock"),tufts)
+	scatter(root,flat,sprite_material(game,"pads"),pads)
+	# настил на сваях, уходящих под воду
 	var n=int(R)+1
 	for i in n:
-		box(root,Vector3(0,.12,R+1.-i*1.05),Vector3(2.4,.12,.9),PLANK)
-	box(root,Vector3(1.2,.0,R*.5+.5),Vector3(.14,.5,R+1.),LOG_DARK)
-	box(root,Vector3(-1.2,.0,R*.5+.5),Vector3(.14,.5,R+1.),LOG_DARK)
-	box(root,Vector3(0,.2,-2.),Vector3(5.,.2,4.),PLANK)
+		box(root,Vector3(0,.38,R+1.-i*1.05),Vector3(2.4,.12,.9),PLANK)
+	for i in range(0,n,3):
+		for sx in [-1.05,1.05]:
+			box(root,Vector3(sx,-.2,R+1.-i*1.05),Vector3(.18,1.2,.18),LOG_DARK)
+	for sx in [-1.2,1.2]:
+		box(root,Vector3(sx,.8,R*.5+.5),Vector3(.1,.1,R+1.),LOG_DARK)
+	box(root,Vector3(0,.44,-2.),Vector3(5.,.2,4.),PLANK)
 	for sx in [-2.2,2.2]:
 		for sz in [-3.8,-.2]:
-			box(root,Vector3(sx,.9,sz),Vector3(.2,1.8,.2),LOG)
+			box(root,Vector3(sx,.75,sz),Vector3(.2,2.4,.2),LOG)
 	var prism=PrismMesh.new()
 	prism.left_to_right=.5
-	piece(root,prism,Vector3(0,2.2,-2.),Vector3(5.6,1.3,4.6),ROOF,Vector3(0,PI/2,0))
-	box(root,Vector3(0,.82,-3.8),Vector3(4.4,.7,.12),LOG)
+	piece(root,prism,Vector3(0,2.6,-2.),Vector3(5.6,1.3,4.6),ROOF,Vector3(0,PI/2,0))
+	box(root,Vector3(0,1.0,-3.8),Vector3(4.4,.7,.12),LOG)
+
+static func disc(parent,pos,r,h,color,rot=Vector3.ZERO,segments=20):
+	var m=CylinderMesh.new()
+	m.top_radius=r
+	m.bottom_radius=r
+	m.height=h
+	m.radial_segments=segments
+	return piece(parent,m,pos,Vector3.ONE,color,rot)
+
+# Ферма: бревенчатый хлев с сеновалом, пристройка для лошадей, загон,
+# колодец-журавль, стога и бочка для воды, телега и курятник.
+static func farm(root):
+	var wall="b5693f"
+	var trim="f1e0bd"
+	box(root,Vector3(0,.35,0),Vector3(12.2,.7,8.6),"8d8576")
+	box(root,Vector3(0,3.2,0),Vector3(11.6,5.0,8.),wall)
+	for i in range(-5,6):
+		box(root,Vector3(i*1.05,3.2,4.03),Vector3(.12,5.0,.06),"8f4d2d")
+		box(root,Vector3(i*1.05,3.2,-4.03),Vector3(.12,5.0,.06),"8f4d2d")
+	var prism=PrismMesh.new()
+	prism.left_to_right=.5
+	piece(root,prism,Vector3(0,7.35,0),Vector3(9.6,3.8,12.8),"6e4c39",Vector3(0,PI/2,0))
+	box(root,Vector3(0,9.3,0),Vector3(13.0,.18,.35),"4b3527")
+	# большие ворота со св-образным раскосом, чердачная дверца, балка с блоком
+	box(root,Vector3(0,2.5,4.12),Vector3(3.8,4.2,.2),"7a4a2e")
+	box(root,Vector3(0,2.5,4.24),Vector3(.12,4.2,.08),trim)
+	for s in [-1,1]:
+		box(root,Vector3(s*.95,2.5,4.26),Vector3(.12,4.5,.08),trim,Vector3(0,0,s*.52))
+	box(root,Vector3(0,4.85,4.12),Vector3(4.2,.2,.3),trim)
+	box(root,Vector3(0,6.7,4.1),Vector3(1.7,1.7,.2),"4b3527")
+	piece(root,SphereMesh.new(),Vector3(0,6.35,4.4),Vector3(1.6,.9,.9),"d9b35a")
+	box(root,Vector3(0,8.0,4.6),Vector3(.16,.16,1.4),"4b3527")
+	for x in [-4.2,4.2]:
+		box(root,Vector3(x,3.2,4.1),Vector3(1.1,1.2,.14),"3d5560")
+		box(root,Vector3(x,3.2,4.16),Vector3(1.4,.14,.1),trim)
+	for j in 3:
+		box(root,Vector3(0,.15+j*.28,5.3-j*.5),Vector3(4.4,.3,.7),PLANK)
+	# флюгер-петух на коньке
+	round_tube(root,Vector3(5.6,9.2,0),Vector3(5.6,10.4,0),.05,IRON)
+	piece(root,SphereMesh.new(),Vector3(5.6,10.6,0),Vector3(.7,.4,.18),"d8a03a")
+	# пристройка для лошадей с односкатной крышей
+	box(root,Vector3(-8.2,1.7,0),Vector3(4.,3.4,6.8),"c47a49")
+	box(root,Vector3(-8.2,3.75,0),Vector3(4.6,.22,7.6),"6e4c39",Vector3(0,0,.24))
+	box(root,Vector3(-6.18,1.4,2.2),Vector3(.12,2.4,1.9),"4b3527")
+	piece(root,SphereMesh.new(),Vector3(-9.6,1.5,2.5),Vector3(1.6,1.5,2.4),"8a5a3c")
+	piece(root,SphereMesh.new(),Vector3(-8.7,2.7,2.5),Vector3(.7,1.3,.7),"8a5a3c",Vector3(0,0,-.6))
+	piece(root,SphereMesh.new(),Vector3(-8.3,3.2,2.5),Vector3(.8,.6,.55),"7a4c32")
+	# загон с жердями, кормушка, бочка
+	for i in 9:
+		var z=-5.+i*1.4
+		box(root,Vector3(14.,1.0,z),Vector3(.22,2.0,.22),LOG)
+		for h in [.65,1.4]:
+			box(root,Vector3(14.,h,z+.7),Vector3(.12,.12,1.4),LOG_DARK)
+	for i in 8:
+		var x=7.5+i*1.0
+		for zz in [-5.,6.6]:
+			box(root,Vector3(x,1.0,zz),Vector3(.22,2.0,.22),LOG)
+			for h in [.65,1.4]:
+				box(root,Vector3(x+.5,h,zz),Vector3(1.0,.12,.12),LOG_DARK)
+	box(root,Vector3(10.5,.5,-2.),Vector3(3.0,.35,.8),LOG)
+	box(root,Vector3(10.5,.75,-2.),Vector3(2.8,.2,.5),"d9b35a")
+	disc(root,Vector3(12.4,.8,3.),.8,1.6,"6f5233",Vector3.ZERO,16)
+	disc(root,Vector3(12.4,1.62,3.),.84,.12,"3f4350",Vector3.ZERO,16)
+	# колодец с журавлём
+	disc(root,Vector3(-3.6,.55,8.6),1.0,1.1,"8d8576",Vector3.ZERO,12)
+	box(root,Vector3(-3.6,.1,8.6),Vector3(1.9,.3,1.9),"6f6a5e")
+	box(root,Vector3(-3.6,3.0,8.6),Vector3(.26,5.2,.26),LOG)
+	round_tube(root,Vector3(-6.4,5.4,8.6),Vector3(-1.2,2.6,8.6),.12,LOG_DARK)
+	round_tube(root,Vector3(-6.2,5.2,8.6),Vector3(-6.2,3.0,8.6),.04,IRON)
+	disc(root,Vector3(-6.2,2.8,8.6),.36,.5,"6f5233",Vector3.ZERO,12)
+	# стога и копна с вилами
+	for p in [Vector3(15.5,0,10.),Vector3(11.5,0,12.),Vector3(-12.,0,8.5)]:
+		piece(root,SphereMesh.new(),p+Vector3(0,1.5,0),Vector3(3.6,3.8,3.6),"d9b35a")
+		piece(root,SphereMesh.new(),p+Vector3(0,3.6,0),Vector3(1.6,2.0,1.6),"cfa84c")
+		round_tube(root,p+Vector3(0,3.0,0),p+Vector3(0,6.0,0),.06,LOG_DARK)
+	for i in 4:
+		box(root,Vector3(-12.5+i*1.2,.55+(i%2)*.0,-6.),Vector3(1.1,1.1,1.6),"caa24c")
+	box(root,Vector3(-12.,1.65,-6.),Vector3(1.1,1.1,1.6),"d6b257")
+	round_tube(root,Vector3(-11.2,0.1,-5.),Vector3(-10.6,3.0,-5.3),.05,LOG_DARK)
+	# телега
+	box(root,Vector3(7.5,1.3,-8.),Vector3(3.4,.18,1.7),PLANK)
+	for sz in [-1,1]:
+		disc(root,Vector3(7.5,.8,-8.+sz*1.0),.8,.14,LOG_DARK,Vector3(PI/2,0,0),14)
+		box(root,Vector3(7.5,1.5,-8.+sz*.84),Vector3(3.4,.5,.08),PLANK)
+	round_tube(root,Vector3(9.2,1.2,-8.),Vector3(11.8,.5,-8.),.07,LOG_DARK)
+	# курятник
+	box(root,Vector3(-3.5,.8,-8.5),Vector3(2.2,1.6,1.8),"c9a56b")
+	var roof=PrismMesh.new()
+	roof.left_to_right=.5
+	piece(root,roof,Vector3(-3.5,1.95,-8.5),Vector3(2.0,.8,2.6),RED,Vector3(0,PI/2,0))
+	for j in 3:
+		box(root,Vector3(-3.5,.2+j*.0,-7.2+j*.3),Vector3(1.0,.1,.28),PLANK)
