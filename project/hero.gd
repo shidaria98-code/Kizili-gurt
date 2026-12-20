@@ -133,13 +133,13 @@ func aim(i,child,target):
 	var pb=gpose(p).basis if p>=0 else Basis.IDENTITY
 	skel.set_bone_pose_rotation(i,(pb.inverse()*nb).orthonormalized().get_rotation_quaternion())
 
-func set_global_basis(i,b):
+func set_gbasis(i,b):
 	var p=skel.get_bone_parent(i)
 	var pb=gpose(p).basis if p>=0 else Basis.IDENTITY
 	skel.set_bone_pose_rotation(i,(pb.inverse()*b).orthonormalized().get_rotation_quaternion())
 
 func rot_global(i,axis,angle):
-	set_global_basis(i,Basis(axis,angle)*gpose(i).basis)
+	set_gbasis(i,Basis(axis,angle)*gpose(i).basis)
 
 func two_bone(a,b,c,target,pole):
 	var H=gpose(a).origin
@@ -170,7 +170,7 @@ func ride_ik():
 		var tgt=pedal.global_position+Vector3(0,.20,0)+bike_ref.global_transform.basis.z*.06
 		var knee_pole=fwd+Vector3(0,.15,0)+sidev*(.25 if i==0 else -.25)
 		two_bone(bones["thigh."+s],bones["shin."+s],bones["foot."+s],inv*tgt,knee_pole)
-		set_global_basis(bones["foot."+s],foot_rest[s])
+		set_gbasis(bones["foot."+s],foot_rest[s])
 		var grip=bike_ref.to_global(Vector3(.46*(1 if i==0 else -1),1.80,-.50))
 		var gt=inv*(grip+bike_ref.global_transform.basis.z*.04+Vector3(0,.02,0))
 		two_bone(bones["upper_arm."+s],bones["forearm."+s],bones["hand."+s],gt,Vector3(0,-.6,.2)+sidev*(.7 if i==0 else -.7))
