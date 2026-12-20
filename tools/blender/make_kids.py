@@ -684,11 +684,11 @@ def hats(girl):
     cz = HC.z + .0
     out[0] = None
     # берет (над линией волос, чуть набок)
-    b = ellipsoid_mesh('b', (.008, -.002, cz + .092), (.112, .114, .028), Euler((R(7), R(-10), 0)), 28, 14)
+    b = ellipsoid_mesh('b', (.008, -.002, cz + .082), (.128, .13, .036), Euler((R(7), R(-10), 0)), 28, 14)
     knob = ellipsoid_mesh('k', (.003, -.0, cz + .119), (.006, .006, .008), None, 8, 6)
     out[1] = merge_meshes('Hat_1', [sc(b), sc(knob)])
     # кепка
-    dome = ellipsoid_mesh('d', (0, .004, cz + .02), (HR[0] * 1.08, HR[1] * 1.08, HR[2] * 1.07), None, 36, 22)
+    dome = ellipsoid_mesh('d', (0, .004, cz + .02), (HR[0] * 1.17, HR[1] * 1.17, HR[2] * 1.14), None, 36, 22)
     dome = cut_faces(dome, lambda p: p.z < cz + .052, .004)
     bm = bmesh.new()
     verts = []
@@ -701,13 +701,21 @@ def hats(girl):
     bmesh.ops.solidify(bm, geom=list(bm.faces), thickness=.004)
     bme = bpy.data.meshes.new('brim'); bm.to_mesh(bme); bm.free()
     out[2] = merge_meshes('Hat_2', [dome, bme])
-    # вязаная шапка с помпоном
-    d2 = ellipsoid_mesh('d2', (0, .004, cz + .02), (HR[0] * 1.1, HR[1] * 1.1, HR[2] * 1.16), None, 36, 22)
-    d2 = cut_faces(d2, lambda p: p.z < cz + .042, .004)
-    cuff = lathe('cuff', [(cz + .066, HR[0] * 1.06, HR[1] * 1.06), (cz + .036, HR[0] * 1.07, HR[1] * 1.07)], 44, center=(0, .004))
-    cuff = cut_faces(cuff, lambda p: False, .008)
-    pom = ellipsoid_mesh('pom', (0, .004, cz + HR[2] * 1.16 + .02 + .018), (.028, .028, .028), None, 16, 10)
-    out[3] = merge_meshes('Hat_3', [d2, cuff, pom])
+    # пыж — бумажный кораблик (малярная шапка из газеты)
+    band_ = lathe('bd', [(cz + .092, HR[0] * 1.13, HR[1] * 1.13), (cz + .030, HR[0] * 1.17, HR[1] * 1.17)], 44, center=(0, .004))
+    band_ = cut_faces(band_, lambda p: False, .004)
+    bm = bmesh.new()
+    top = [(-.170, cz + .190), (-.085, cz + .160), (0, cz + .145), (.085, cz + .160), (.170, cz + .190)]
+    for ys in (-1, 1):
+        bot = [(-.128, ys * .092 * HS / 1.2, cz + .066), (.128, ys * .092 * HS / 1.2, cz + .066)]
+        vs = [bm.verts.new((bot[0][0], bot[0][1], bot[0][2])), bm.verts.new((bot[1][0], bot[1][1], bot[1][2]))]
+        vs += [bm.verts.new((x, .004, z)) for x, z in reversed(top)]
+        bm.faces.new(vs)
+    bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
+    bmesh.ops.solidify(bm, geom=list(bm.faces), thickness=.005)
+    sail = bpy.data.meshes.new('sail'); bm.to_mesh(sail); bm.free()
+    for p in sail.polygons: p.use_smooth = False
+    out[3] = merge_meshes('Hat_3', [band_, sail])
     return out
 
 # ---------------------------------------------------------------- одежда
@@ -801,7 +809,7 @@ def trousers(name, short=False, bulk=.012, waist=.905):
     return me
 
 def sarafan(name):
-    prof = [(1.075, .122, .096), (1.04, .134, .098), (.98, .122, .09), (.93, .104, .078), (.88, .108, .082), (.78, .16, .125), (.55, .21, .175), (.30, .255, .215), (.16, .275, .232)]
+    prof = [(1.075, .136, .108), (1.04, .146, .108), (.98, .142, .106), (.93, .128, .098), (.88, .124, .094), (.78, .165, .128), (.55, .21, .175), (.30, .255, .215), (.16, .275, .232)]
     me = lathe(name, prof, 56, fold=.035, folds=11)
     # плечевые лямки
     return me
@@ -813,7 +821,7 @@ def skirt(name, length=.40):
 
 def cape(name):
     prof = [(1.11, .135, .105), (1.06, .17, .125), (.9, .205, .145), (.62, .275, .195), (.42, .335, .225)]
-    return lathe(name, prof, 40, a0=math.pi * .22, a1=math.pi * 1.78, fold=.03, folds=7)
+    return lathe(name, prof, 40, a0=-math.pi * .80, a1=math.pi * .80, fold=.03, folds=7)
 
 def vest(name):
     V = []; E = []
@@ -1074,6 +1082,7 @@ def preview(arm, kind, tag, only, action=None, frame=0, views=('front', 'side', 
         if v in ('face', 'facev'):
             cam.data.ortho_scale = .42; tgt = Vector((0, 0, 1.31)); loc = Vector((0, -3, 1.31))
         elif v == 'front': cam.data.ortho_scale = 1.6; tgt = Vector((0, 0, .72)); loc = Vector((0, -3, .72))
+        elif v == 'back': cam.data.ortho_scale = 1.6; tgt = Vector((0, 0, .72)); loc = Vector((0, 3, .72))
         elif v == 'side': cam.data.ortho_scale = 1.6; tgt = Vector((0, 0, .72)); loc = Vector((3, 0, .72))
         else: cam.data.ortho_scale = 1.6; tgt = Vector((0, 0, .72)); loc = Vector((1.7, -2.5, 1.0))
         cam.location = loc
@@ -1105,6 +1114,7 @@ def run():
         preview(arm, kind, 'bare', [], None, 0, ('facev',))
         preview(arm, kind, 'run', ['Hair_0', 'Out0'], 'run', 4, ('side',))
         preview(arm, kind, 'hair', ['Hair_2', 'Hat_3', 'Out5'], None, 0, ('three',))
+        for hh, ht, oo in ((0, 1, 3), (1, 2, 4), (3, 3, 3), (4, 1, 2)): preview(arm, kind, 'c%d' % hh, ['Hair_%d' % hh, 'Hat_%d' % ht, 'Out%d' % oo], None, 0, ('back', 'three'))
         for hh in (0, 1, 3, 4): preview(arm, kind, 'h%d' % hh, ['Hair_%d' % hh], None, 0, ('face',))
         arm.animation_data.action = None; reset(arm)
         export(arm, kind)

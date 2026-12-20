@@ -696,7 +696,7 @@ func update_fit():
 	fitting_model.rotation.y=fitting_angle
 	fitting_view.render_target_update_mode=SubViewport.UPDATE_ONCE
 	for key in fields:
-		fields[key].text=[Walker.CUTS,[],Walker.HATS,Walker.OUTFITS][key][draft[key]]
+		fields[key].text=[Walker.CUTS if avatar=="girl" else Walker.CUTS_BOY,[],Walker.HATS,Walker.OUTFITS if avatar=="girl" else Walker.OUTFITS_BOY][key][draft[key]]
 	for key in swatches:
 		for i in swatches[key].size():
 			var b=swatches[key][i]
