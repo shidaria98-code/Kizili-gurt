@@ -37,8 +37,11 @@ var elapsed=0.0
 const WALK_SPEED=4.8
 const RUN_SPEED=12.6
 const BIKE_SPEED=18.9
+const SKI_SPEED=13.5
 var stride=0.0
 const Walker=preload("res://walker.gd")
+const Hero=preload("res://hero.gd")
+const USE_HERO=true
 var walker
 var completed_tasks={}
 var discovered={}
@@ -603,7 +606,7 @@ func set_walker(id):
 	if walker:
 		hero.remove_child(walker)
 		walker.queue_free()
-	walker=Walker.new().build(id=="girl",looks[id])
+	walker=(Hero if USE_HERO else Walker).new().build(id=="girl",looks[id])
 	hero.add_child(walker)
 	walker.pose(0.,stride,false,riding)
 
@@ -628,7 +631,7 @@ func portrait(id,x):
 	card.add_theme_constant_override("outline_size",0)
 	choices[id]=card
 	var vp=preview_world(card,231,217)
-	var model=Walker.new().build(id=="girl",looks[id])
+	var model=(Hero if USE_HERO else Walker).new().build(id=="girl",looks[id])
 	vp.add_child(model)
 	card.set_meta("portrait",model)
 	model.rotation.y=PI+(.22 if id=="girl" else -.22)
@@ -675,7 +678,7 @@ func update_fit():
 	if is_instance_valid(fitting_model):
 		fitting_view.remove_child(fitting_model)
 		fitting_model.queue_free()
-	fitting_model=Walker.new().build(avatar=="girl",draft)
+	fitting_model=(Hero if USE_HERO else Walker).new().build(avatar=="girl",draft)
 	fitting_view.add_child(fitting_model)
 	fitting_model.rotation.y=fitting_angle
 	fitting_view.render_target_update_mode=SubViewport.UPDATE_ONCE
@@ -1218,7 +1221,7 @@ func orbit(dt):
 func stream(z):return 155+11*sin(z/39)
 func can_walk(p):
 	if abs(p.x)>350 or p.y>228 or p.y<-262:return false
-	if wade_depth(p)>SHALLOW:return false
+	if wade_depth(p)>-.35 or marsh_wet(p)>0.:return false
 	for k in sites:
 		if not building(k):continue
 		var a=extent(k)
@@ -1241,7 +1244,7 @@ func setup_grid():
 	for z in range(-114,115):
 		for x in range(-175,176):
 			var p=Vector2(2*x,2*z)
-			if water(p):grid.set_point_solid(Vector2i(x,z))
+			if water(p) or marsh_wet(p)>0.:grid.set_point_solid(Vector2i(x,z))
 	for k in sites:
 		if not building(k):continue
 		var c=cell(loc(k))
@@ -1281,7 +1284,7 @@ func wade_depth(p):
 # Болото Нюр: ходить можно, но мокро везде, кроме настила.
 func marsh_wet(p):
 	var c=marsh_center
-	if p.distance_to(c)>marsh_radius*.92:return 0.
+	if ((p-c)/(marsh_size*.96)).length()>1.:return 0.
 	if abs(p.x-c.x)<1.3 and p.y>c.y-2. and p.y<c.y+marsh_size.y+1.:return 0.
 	return 1.
 func water(p):
@@ -1432,14 +1435,16 @@ func _process(dt):
 	var running=speed or Input.is_key_pressed(KEY_SHIFT)
 	var turn_angle=0.
 	if v!=Vector2.ZERO:
-		var rate=BIKE_SPEED if riding else RUN_SPEED if running else WALK_SPEED
+		var rate=BIKE_SPEED if riding else SKI_SPEED if skiing else RUN_SPEED if running else WALK_SPEED
 		# Keep low frame rates playable without jumping over collision boundaries.
 		var distance=rate*minf(dt,.2)
 		var steps=maxi(1,ceili(distance/.4))
 		var move=v*distance/steps
+		var stuck=not can_walk(pos)
 		for i in steps:
-			if can_walk(pos+Vector2(move.x,0)):pos.x+=move.x
-			if can_walk(pos+Vector2(0,move.y)):pos.y+=move.y
+			if stuck or can_walk(pos+Vector2(move.x,0)):pos.x+=move.x
+			if stuck or can_walk(pos+Vector2(0,move.y)):pos.y+=move.y
+			if stuck and can_walk(pos):stuck=false
 		var heading=atan2(-v.x,-v.y)
 		turn_angle=angle_difference(hero.rotation.y,heading)
 		hero.rotation.y=lerp_angle(hero.rotation.y,heading,1.-exp(-dt*9.))
@@ -1537,11 +1542,13 @@ var sounds={}
 var mute=false
 var log_button
 var bike_button
+var ski_button
+var skiing=false
 var lane=JSON.parse_string(FileAccess.get_file_as_string(ROOT+"lane.json"))
 var trees=[]
 var wings=[]
 const friend_style=[3,1,0,2,5]
-var friend_node=Walker.new()
+var friend_node=(Hero if USE_HERO else Walker).new()
 var chimney=[]
 func audio_clip(key,db,loop=false):
 	var stream_wav=AudioStreamWAV.load_from_file(ROOT+key+".wav")
@@ -1673,6 +1680,9 @@ func lane_ui():
 	log_button=layout(btn(hud,"Альбом",notebook),-194,18,172,76,1)
 	bike_button=layout(btn(hud,"Велосипед",toggle_bike),-335,-228,316,100,1,1)
 	bike_button.add_theme_font_size_override("font_size",30)
+	ski_button=layout(btn(hud,"Лыжи ❄",toggle_ski),-335,-340,316,100,1,1)
+	ski_button.add_theme_font_size_override("font_size",30)
+	ski_button.visible=false
 	var audio=layout(btn(hud,"Куара",func():pass),21,386,174,54)
 	audio.visible=false
 	tour.tools.append(audio)
@@ -1684,8 +1694,21 @@ func lane_ui():
 			for s in sounds.values():s.stop()
 		else:sound("orchard")
 		save_game())
+func toggle_ski():
+	if stage!="play":return
+	if skiing:
+		skiing=false
+	elif pos.y<-196.:
+		if riding:
+			riding=false
+			parked=pos
+		skiing=true
+		sound("bell")
+	save_game()
+
 func toggle_bike():
 	if stage!="play":return
+	if skiing:skiing=false
 	if riding:
 		riding=false
 		parked=pos
@@ -1700,8 +1723,15 @@ func toggle_bike():
 func tick_lane(dt,cp):
 	bike.position=at(pos if riding else parked,.69)
 	bike.rotation.y=hero.rotation.y if riding else -1.35
-	if riding:
+	if skiing and pos.y>-190.:skiing=false
+	ski_button.visible=pos.y<-196. and not riding
+	ski_button.text="Лыжи ❄ ✕" if skiing else "Лыжи ❄"
+	walker.set("bike_ref",bike if riding else null)
+	walker.set("pedal_refs",pedals)
+	if walker.has_method("set_skis") and walker.skiing!=skiing:walker.set_skis(skiing)
+	if riding and not USE_HERO:
 		hero.position.y+=.46
+	if riding:
 		for pair in pedals:
 			pair[0].rotation.x=PI-stride
 			pair[1].rotation.x=stride-PI
