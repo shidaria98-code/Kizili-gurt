@@ -1146,6 +1146,10 @@ func _unhandled_input(e):
 				orbit_pitch=.16
 				zoom_target=7.
 				yaw=wrapf(yaw+1.2,-PI,PI)
+			if e.physical_keycode==KEY_N:
+				orbit_pitch=.12
+				zoom_target=2.6
+				yaw=wrapf(yaw+PI,-PI,PI)
 			if e.physical_keycode==KEY_J:notebook()
 			if e.physical_keycode==KEY_M:places()
 		elif stage=="read":
@@ -1232,7 +1236,20 @@ func _input(e):
 func set_zoom(factor):
 	zoom_target=clampf((dist if zoom_target<0. else zoom_target)*factor,5.,52.)
 
+var dev_cam_t=0.
+func dev_cam(dt):
+	# отладка: камера из файла tools/cam.txt (yaw pitch dist); без файла ничего не делает
+	dev_cam_t-=dt
+	if dev_cam_t>0. or OS.has_feature("web"):return
+	dev_cam_t=.4
+	var p="/Users/dariashiliaeva/Documents/Kizili-gurt/tools/cam.txt"
+	if not FileAccess.file_exists(p):return
+	var parts=FileAccess.get_file_as_string(p).strip_edges().split(" ")
+	if parts.size()<3:return
+	yaw=float(parts[0]);orbit_pitch=float(parts[1]);dist=float(parts[2]);zoom_target=-1.
+
 func orbit(dt):
+	dev_cam(dt)
 	var blend=1.-exp(-9.5*dt)
 	if zoom_target>=0.:
 		dist=lerpf(dist,zoom_target,blend)

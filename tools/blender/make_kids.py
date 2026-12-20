@@ -52,7 +52,7 @@ for s, x in (('L', 1), ('R', -1)):
 
 HS = 1.2
 HC = Vector((0, 0, 1.285))          # центр головы
-HR = (.0745 * HS, .093 * HS, .104 * HS)
+HR = (.085 * HS, .094 * HS, .094 * HS)
 
 def make_armature():
     d = bpy.data.armatures.new('Armature'); a = bpy.data.objects.new('Armature', d)
@@ -279,20 +279,20 @@ def face_disp(ux, uy, uz):
     f = min(1., (-uy - .1) / .5)
     d = 0.
     d += gs(ux, uz, 0, .02, .12, .24, .006)                    # переносица
-    d += gs(ux, uz, 0, -.19, .12, .09, .021)                   # кончик носа
+    d += gs(ux, uz, 0, -.19, .11, .08, .014)                   # кончик носа
     for s in (-1, 1):
-        d += gs(ux, uz, s * .2, -.25, .075, .06, .0075)        # крылья носа
-        d += gs(ux, uz, s * .11, -.31, .045, .035, -.0045)     # ноздри
+        d += gs(ux, uz, s * .2, -.25, .07, .055, .005)        # крылья носа
+        d += gs(ux, uz, s * .11, -.31, .04, .03, -.003)     # ноздри
         d += gs(ux, uz, s * .43, .12, .19, .15, -.0065)        # глазницы
         d += gs(ux, uz, s * .42, .31, .24, .065, .0038)        # надбровья
         d += gs(ux, uz, s * .52, -.30, .22, .19, .0075)        # щёки
         d += gs(ux, uz, s * .24, -.50, .055, .05, -.0022)      # уголки рта
         d += gs(ux, uz, s * .12, -.41, .07, .05, .0012)
     d += gs(ux, uz, 0, -.465, .2, .042, .0052)                 # верхняя губа
-    d += gs(ux, uz, 0, -.55, .19, .05, .0042)                  # нижняя губа
+    d += gs(ux, uz, 0, -.55, .19, .05, .003)                  # нижняя губа
     d += gs(ux, uz, 0, -.505, .3, .012, -.0042)                # линия рта
-    d += gs(ux, uz, 0, -.64, .15, .04, -.0032)                 # ямка под губой
-    d += gs(ux, uz, 0, -.84, .2, .11, .0045)                   # подбородок
+    d += gs(ux, uz, 0, -.64, .15, .04, -.002)                 # ямка под губой
+    d += gs(ux, uz, 0, -.84, .24, .11, .003)                   # подбородок
     d += gs(ux, uz, 0, -.37, .06, .03, -.0015)                 # желобок
     return d * f * HS
 
@@ -300,18 +300,18 @@ HEAD_U = []
 def head_mesh():
     seg, rings = 168, 112
     HEAD_U.clear()
-    bm = bmesh.new(); bmesh.ops.create_uvsphere(bm, u_segments=seg, v_segments=rings, radius=1.0)
+    bm = bmesh.new(); bm.loops.layers.uv.new('UVMap'); bmesh.ops.create_uvsphere(bm, u_segments=seg, v_segments=rings, radius=1.0, calc_uvs=True)
     cols = []
     for v in bm.verts:
         ux, uy, uz = v.co.x, v.co.y, v.co.z
         HEAD_U.append((ux, uy, uz))
         # уменьшаем челюсть, делаем лицо плоскостнее
         t = max(0., -uz)
-        wx = 1 - .17 * t ** 1.5
+        wx = 1 - .09 * t ** 1.5
         wy = 1 - .05 * t
         front = max(0., -uy)
         fl = 1 - .09 * front * math.exp(-(ux / .75) ** 2) * (1 if uz > -.9 else .3)
-        x = HR[0] * ux * wx; y = HR[1] * uy * wy * (fl if uy < 0 else 1.); z = HR[2] * uz * (.84 if uz < 0 else 1.)
+        x = HR[0] * ux * wx; y = HR[1] * uy * wy * (fl if uy < 0 else 1.); z = HR[2] * uz * (.92 if uz < 0 else 1.)
         # нормаль эллипсоида
         n = Vector((ux / HR[0], uy / HR[1], uz / HR[2])).normalized()
         dsp = face_disp(ux, uy, uz)
@@ -325,10 +325,22 @@ def head_mesh():
                 bl += gs(ux, uz, s * .53, -.26, .22, .17, .55)
                 shade += gs(ux, uz, s * .42, .13, .2, .13, .22)
             bl += gs(ux, uz, 0, -.19, .1, .07, .32)
-            lipw = max(gs(ux, uz, 0, -.465, .17, .04, 1.), gs(ux, uz, 0, -.552, .16, .048, 1.))
-            lipw *= 1 - max(0., min(1., (abs(ux) - .2) / .1))
-        c = base * (1 - shade * .55) + np.array((.92, .43, .38)) * bl * .28
+            def ell(cx, cz, wx_, hz_):
+                d = math.sqrt(((ux - cx) / wx_) ** 2 + ((uz - cz) / hz_) ** 2)
+                return min(1., max(0., (1.0 - d) / .35))
+            lipw = max(ell(0, -.478, .2, .03), ell(0, -.54, .165, .036))
+        c = base * (1 - shade * .55) + np.array((.92, .36, .32)) * bl * .5
         c = c * (1 - lipw * .8) + np.array(hexc(MATS['lip'])) * lipw * .8
+        if uy < -.15:
+            # линия рта, ноздри, складка у век, подглазья: мягкие тёмные акценты
+            ml = gs(ux, uz, 0, -.505, .3, .011, 1.) * (1 - max(0., min(1., (abs(ux) - .3) / .08)))
+            nos = sum(gs(ux, uz, s * .11, -.31, .035, .026, 1.) for s in (-1, 1))
+            crease = sum(gs(ux, uz, s * .42, .20, .2, .028, 1.) for s in (-1, 1))
+            under = sum(gs(ux, uz, s * .42, -.02, .17, .05, 1.) for s in (-1, 1))
+            dark = np.array((.42, .16, .15))
+            c = c * (1 - min(1., ml * .75 + nos * .6)) + dark * min(1., ml * .75 + nos * .6)
+            c = c * (1 - crease * .18) + np.array((.6, .3, .28)) * crease * .18
+            c = c * (1 - under * .1) + np.array((.7, .5, .6)) * under * .1
         cols.append(tuple(np.clip(c, 0, 1)))
     me = bpy.data.meshes.new('Head'); bm.to_mesh(me); bm.free()
     # порядок вершин сохраняется
@@ -367,34 +379,130 @@ def add_expression(ob):
 def add_brow_keys(ob):
     me = ob.data
     base = [v.co.copy() for v in me.vertices]
-    cx = sum(abs(v.x) for v in base) / max(1, len(base))
+    xs = [abs(v.x) for v in base]; x0, x1 = min(xs), max(xs)
     ob.shape_key_add(name='Basis', from_mix=False)
     up = ob.shape_key_add(name='up', from_mix=False)
     fr = ob.shape_key_add(name='frown', from_mix=False)
     for i, b in enumerate(base):
+        t = (abs(b.x) - x0) / max(1e-6, x1 - x0)          # 0 — у переносицы, 1 — у виска
         up.data[i].co = b + Vector((0, 0, .009 * HS))
-        inner = 1 if abs(b.x) < cx else -1
-        fr.data[i].co = b + Vector((0, 0, -.007 * HS * inner + .001 * HS))
+        fr.data[i].co = b + Vector((0, 0, (-.007 * (1 - t) + .003 * t) * HS))
+    up.value = 0.; fr.value = 0.
 
-def surface_point(ux, uz):
+def surface_point(ux, uz, disp=True):
     """точка поверхности головы на передней стороне по (ux,uz) единичной сферы."""
     uy = -math.sqrt(max(0., 1 - ux * ux - uz * uz))
-    t = max(0., -uz); wx = 1 - .17 * t ** 1.5; wy = 1 - .05 * t
+    t = max(0., -uz); wx = 1 - .09 * t ** 1.5; wy = 1 - .05 * t
     front = max(0., -uy); fl = 1 - .09 * front * math.exp(-(ux / .75) ** 2)
-    p = Vector((HR[0] * ux * wx, HR[1] * uy * wy * fl, HR[2] * uz * (.84 if uz < 0 else 1.)))
+    p = Vector((HR[0] * ux * wx, HR[1] * uy * wy * fl, HR[2] * uz * (.92 if uz < 0 else 1.)))
     n = Vector((ux / HR[0], uy / HR[1], uz / HR[2])).normalized()
-    return p + n * face_disp(ux, uy, uz) + HC, n
+    return p + n * (face_disp(ux, uy, uz) if disp else 0.) + HC, n
 
 EYE = {}
 for _s, _x in (('L', 1), ('R', -1)):
     _p, _n = surface_point(_x * .43, .11)
     EYE[_s] = _p - _n * .0042
 
+# ---------------------------------------------------------------- лицо текстурой
+TEX_W, TEX_H = 4096, 2048
+
+def raster_unit_coords(me):
+    """для каждого текселя UV находим точку единичной сферы (ux,uy,uz) по сетке головы."""
+    uvl = me.uv_layers.active.data
+    U = np.zeros((TEX_H, TEX_W, 3), np.float32); M = np.zeros((TEX_H, TEX_W), bool)
+    HU = np.array(HEAD_U, np.float32)
+    for poly in me.polygons:
+        idx = list(poly.loop_indices); vs = [me.loops[i].vertex_index for i in idx]
+        uv = np.array([(uvl[i].uv[0] * TEX_W, (1 - uvl[i].uv[1]) * TEX_H) for i in idx], np.float32)
+        for tri in ((0, 1, 2), (0, 2, 3)) if len(idx) == 4 else ((0, 1, 2),):
+            p = uv[list(tri)]; q = HU[[vs[t] for t in tri]]
+            x0 = int(max(0, math.floor(p[:, 0].min()) - 1)); x1 = int(min(TEX_W - 1, math.ceil(p[:, 0].max()) + 1))
+            y0 = int(max(0, math.floor(p[:, 1].min()) - 1)); y1 = int(min(TEX_H - 1, math.ceil(p[:, 1].max()) + 1))
+            if x1 < x0 or y1 < y0: continue
+            gx, gy = np.meshgrid(np.arange(x0, x1 + 1) + .5, np.arange(y0, y1 + 1) + .5)
+            d = (p[1, 1] - p[2, 1]) * (p[0, 0] - p[2, 0]) + (p[2, 0] - p[1, 0]) * (p[0, 1] - p[2, 1])
+            if abs(d) < 1e-9: continue
+            l1 = ((p[1, 1] - p[2, 1]) * (gx - p[2, 0]) + (p[2, 0] - p[1, 0]) * (gy - p[2, 1])) / d
+            l2 = ((p[2, 1] - p[0, 1]) * (gx - p[2, 0]) + (p[0, 0] - p[2, 0]) * (gy - p[2, 1])) / d
+            l3 = 1 - l1 - l2
+            m = (l1 >= -.02) & (l2 >= -.02) & (l3 >= -.02)
+            val = l1[..., None] * q[0] + l2[..., None] * q[1] + l3[..., None] * q[2]
+            sub = U[y0:y1 + 1, x0:x1 + 1]; msub = M[y0:y1 + 1, x0:x1 + 1]
+            sub[m] = val[m]; msub[m] = True
+    for _ in range(8):                       # заливаем щели на швах
+        for sh, ax in ((1, 0), (-1, 0), (1, 1), (-1, 1)):
+            Ur = np.roll(U, sh, ax); Mr = np.roll(M, sh, ax)
+            fill = (~M) & Mr
+            U[fill] = Ur[fill]; M |= fill
+    return U
+
+def paint_face(U):
+    ux, uy, uz = U[..., 0], U[..., 1], U[..., 2]
+    def G(cx, cz, sx, sz, amp=1.): return amp * np.exp(-((ux - cx) / sx) ** 2 - ((uz - cz) / sz) ** 2)
+    def ell(cx, cz, wx_, hz_, soft=.3):
+        d = np.sqrt(((ux - cx) / wx_) ** 2 + ((uz - cz) / hz_) ** 2)
+        return np.clip((1 - d) / soft, 0, 1)
+    front = np.clip((-uy - .1) / .3, 0, 1)
+    base = np.array(hexc(MATS['skin']), np.float32)
+    c = np.broadcast_to(base, ux.shape + (3,)).copy()
+    def mix(col, w):
+        nonlocal c
+        w = np.clip(w, 0, 1)[..., None]; c = c * (1 - w) + np.array(col, np.float32) * w
+    # лёгкая тень в глазницах и под бровями
+    for s in (-1, 1):
+        mix((.62, .36, .30), G(s * .42, .16, .2, .13, .30) * front)
+        mix((.66, .40, .36), G(s * .43, -.03, .17, .045, .22) * front)          # подглазья
+        mix((.64, .30, .28), G(s * .42, .205, .21, .026, .30) * front)           # складка века
+        mix((.93, .38, .34), G(s * .55, -.26, .2, .16, .50) * front)             # румянец
+        mix((.45, .17, .15), G(s * .11, -.31, .032, .022, .9) * front)           # ноздри
+    mix((.93, .42, .38), G(0, -.19, .1, .07, .30) * front)                       # кончик носа
+    mix((.52, .24, .22), G(0, -.255, .09, .03, .35) * front)                     # тень под носом
+    # губы
+    up = ell(0, -.478, .17, .024, .45); lo = ell(0, -.54, .14, .031, .45)
+    lip = np.array(hexc(MATS['lip']), np.float32)
+    mix(tuple(lip * 1.05), np.maximum(up, lo) * .62 * front)
+    mix((.98, .74, .70), G(0, -.56, .07, .012, .55) * front)                      # блик на нижней губе
+    # линия рта: тёмная, с лёгким изгибом уголков вверх
+    ml_z = -.508 + .028 * (ux / .26) ** 2
+    ml = np.exp(-((uz - ml_z) / .008) ** 2) * np.clip(1 - (np.abs(ux) - .2) / .08, 0, 1)
+    mix((.40, .14, .14), ml * .85 * front)
+    for s in (-1, 1): mix((.55, .25, .23), G(s * .24, -.5, .03, .02, .6) * front)  # уголки рта
+    mix((.70, .46, .42), G(0, -.395, .045, .03, .30) * front)                   # желобок над губой
+    # едва заметные веснушки
+    rng = np.random.default_rng(3)
+    fr = (rng.random(ux.shape) > .997).astype(np.float32)
+    fr = fr * G(0, -.2, .45, .15, 1.) * front
+    mix((.72, .48, .36), fr * .35)
+    return np.clip(c, 0, 1)
+
+def make_face_material(me):
+    U = raster_unit_coords(me)
+    img_arr = paint_face(U)
+    rgba = np.ones((TEX_H, TEX_W, 4), np.float32); rgba[..., :3] = img_arr
+    rgba = rgba[::-1].copy()                      # у Blender строка 0 — снизу
+    path = '%s/face_%s.jpg' % (PREV, FACE_TAG[0])
+    img = bpy.data.images.new('face_' + FACE_TAG[0], TEX_W, TEX_H, alpha=False)
+    img.colorspace_settings.name = 'sRGB'
+    img.pixels.foreach_set(rgba.ravel())
+    img.filepath_raw = path; img.file_format = 'JPEG'
+    sc_ = bpy.context.scene; sc_.render.image_settings.quality = 92
+    img.save()
+    m = bpy.data.materials.new('face'); m.use_nodes = True
+    nt = m.node_tree
+    bsdf = next(x for x in nt.nodes if x.type == 'BSDF_PRINCIPLED')
+    tx = nt.nodes.new('ShaderNodeTexImage'); tx.image = img
+    nt.links.new(tx.outputs['Color'], bsdf.inputs['Base Color'])
+    bsdf.inputs['Roughness'].default_value = .8
+    m.diffuse_color = (*hexc(MATS['skin']), 1)
+    return m
+
+FACE_TAG = ['girl']
+
 def eyes_parts():
     for s, x in (('L', 1), ('R', -1)):
-        c = EYE[s]; r = .0118
+        c = EYE[s]; r = .0136
         me = ellipsoid_mesh('ew', c, (r, r, r), None, 24, 16); register(me, 'EyeW_' + s, 'eye_white', rigid='head')
-        me = ellipsoid_mesh('ir', c + Vector((0, -r * .93, 0)), (r * .55, r * .18, r * .55), None, 20, 10); register(me, 'Iris_' + s, 'iris', rigid='head')
+        me = ellipsoid_mesh('ir', c + Vector((0, -r * .93, 0)), (r * .62, r * .18, r * .62), None, 20, 10); register(me, 'Iris_' + s, 'iris', rigid='head')
         me = ellipsoid_mesh('pu', c + Vector((0, -r * 1.03, 0)), (r * .26, r * .1, r * .26), None, 16, 8); register(me, 'Pupil_' + s, 'pupil', rigid='head')
         me = ellipsoid_mesh('hl', c + Vector((x * -r * .22, -r * 1.08, r * .22)), (r * .09, r * .05, r * .09), None, 8, 6); register(me, 'Glint_' + s, 'eye_white', rigid='head')
         # верхнее веко (двигается костью lid) и нижнее (неподвижно)
@@ -405,8 +513,12 @@ def eyes_parts():
         lo = cut_faces(lo, lambda p: not (p.z - c.z < -r * .55 and p.y - c.y < r * .3))
         register(lo, 'LidL_' + s, 'skin', rigid='head', colors=[hexc(MATS['skin'])] * len(lo.vertices))
         # бровь
-        bp, bn = surface_point(x * .42, .36)
-        br = ellipsoid_mesh('br', bp + bn * .0012, (.0175, .0034, .0044), Euler((0, R(-9) * x, R(8) * x)), 16, 8)
+        pts = []; rads = []
+        for k in range(9):
+            t = k / 8.
+            ux = x * (.2 + .46 * t); uz = .352 + .05 * math.sin(math.pi * min(1., t * 1.15)) - .018 * t * t
+            p, n = surface_point(ux, uz, False); pts.append(p + n * .0042); rads.append(.0027 * (1 - .6 * t) + .0006)
+        br = tube('br', pts, rads, 8)
         register(br, 'Brow_' + s, 'brow', rigid='head')
         # ресницы: тонкая дуга
         lash = ellipsoid_mesh('la', c + Vector((0, -r * .5, r * .78)), (r * 1.0, r * .35, r * .09), Euler((R(-18), 0, 0)), 16, 6)
@@ -419,29 +531,45 @@ def ears_nose_parts():
 
 # ---------------------------------------------------------------- волосы, шапки
 def hair_cap(name, girl, hl_front=.05, hl_side=-.01, hl_back=-.075, grow=.011, flare=0., clumps=.0035, part=0.):
-    """оболочка вокруг головы выше линии роста (размеры заданы для головы без HS)."""
-    bm = bmesh.new(); bmesh.ops.create_uvsphere(bm, u_segments=176, v_segments=112, radius=1.0)
-    keep = []
-    for v in bm.verts:
-        ux, uy, uz = v.co.x, v.co.y, v.co.z
-        z = HC.z + HR[2] * uz
+    """оболочка вокруг головы выше линии роста (размеры заданы для головы без HS).
+    Нижняя кромка: вершины ниже линии роста сдвигаются на неё, поэтому линия волос гладкая."""
+    def lim_of(ux, uy):
         fr = hl_front + .01 * abs(ux) - part * .02 * ux
         if uy < 0:
             wf = min(1., (-uy / .7)) ** 1.4
-            lim = HC.z + (hl_side + (fr - hl_side) * wf) * HS
-        else:
-            wb = min(1., uy / .7)
-            lim = HC.z + (hl_side + (hl_back - hl_side) * wb) * HS
-        low = z - lim
+            return HC.z + (hl_side + (fr - hl_side) * wf) * HS
+        wb = min(1., uy / .7)
+        return HC.z + (hl_side + (hl_back - hl_side) * wb) * HS
+    def lowf(ux, uy, uz):
+        return HC.z + HR[2] * uz - lim_of(ux, uy)
+    bm = bmesh.new(); bmesh.ops.create_uvsphere(bm, u_segments=176, v_segments=112, radius=1.0)
+    below = []
+    for v in bm.verts:
+        ux, uy, uz = v.co.x, v.co.y, v.co.z
+        if lowf(ux, uy, uz) < 0 and uz < .98:
+            ph = math.atan2(uy, ux); lo, hi = uz, 1.0
+            for _ in range(24):
+                mid = (lo + hi) / 2; rr = math.sqrt(max(0., 1 - mid * mid))
+                if lowf(rr * math.cos(ph), rr * math.sin(ph), mid) < 0: lo = mid
+                else: hi = mid
+            rr = math.sqrt(max(0., 1 - hi * hi))
+            below.append((v.index, (rr * math.cos(ph), rr * math.sin(ph), hi), True))
+    snapped = {i for i, _, _ in below}
+    # грани, у которых все вершины были ниже линии, убираем; остальные вершины подтягиваем к линии
+    kill = [f for f in bm.faces if all(v.index in snapped for v in f.verts)]
+    bm.verts.ensure_lookup_table()
+    for i, p, _ in below:
+        bm.verts[i].co = Vector(p)
+    bmesh.ops.delete(bm, geom=kill, context='FACES')
+    loose = [v for v in bm.verts if not v.link_faces]
+    if loose: bmesh.ops.delete(bm, geom=loose, context='VERTS')
+    for v in bm.verts:
+        ux, uy, uz = v.co.x, v.co.y, v.co.z
+        z = HC.z + HR[2] * uz
         k = 1 + grow * HS / HR[2] + clumps * HS / HR[2] * math.sin(ux * 13 + uy * 7) * math.cos(uz * 11)
         t = max(0., (HC.z - z) / (.1 * HS)) if flare else 0.
         k = k * (1 + flare * t)
         v.co = Vector((HR[0] * ux * k, HR[1] * uy * k + .004, HR[2] * uz * k)) + HC
-        keep.append(low)
-    kill = [f for f in bm.faces if any(keep[v.index] < 0 for v in f.verts)]
-    bmesh.ops.delete(bm, geom=kill, context='FACES')
-    loose = [v for v in bm.verts if not v.link_faces]
-    if loose: bmesh.ops.delete(bm, geom=loose, context='VERTS')
     bmesh.ops.solidify(bm, geom=list(bm.faces), thickness=.004 * HS)
     me = bpy.data.meshes.new(name); bm.to_mesh(me); bm.free()
     return me
@@ -736,7 +864,9 @@ def build(kind):
     skin = hexc(MATS['skin']); cols = [skin] * len(bm.vertices)
     register(bm, 'Body', 'skin', colors=cols)
     hm, hcols = head_mesh()
-    hob = register(hm, 'Head', 'skin', rigid='head', colors=hcols)
+    FACE_TAG[0] = kind
+    hob = register(hm, 'Head', None, rigid='head')
+    hob.data.materials.append(make_face_material(hm))
     add_expression(hob)
     eyes_parts(); ears_nose_parts()
     for ob in parts:
@@ -858,7 +988,8 @@ def preview(arm, kind, tag, only, action=None, frame=0, views=('front', 'side', 
     cam.data.type = 'ORTHO'
     sc.camera = cam
     for v in views:
-        if v == 'face':
+        sc.display.shading.color_type = 'TEXTURE' if v == 'facev' else 'MATERIAL'
+        if v in ('face', 'facev'):
             cam.data.ortho_scale = .42; tgt = Vector((0, 0, 1.31)); loc = Vector((0, -3, 1.31))
         elif v == 'front': cam.data.ortho_scale = 1.6; tgt = Vector((0, 0, .72)); loc = Vector((0, -3, .72))
         elif v == 'side': cam.data.ortho_scale = 1.6; tgt = Vector((0, 0, .72)); loc = Vector((3, 0, .72))
@@ -889,6 +1020,7 @@ def run():
         arm = build(kind); animate(arm)
         first = 'Out2' if kind == 'girl' else 'Out4'
         preview(arm, kind, 'rest', ['Hair_1' if kind == 'girl' else 'Hair_1', first], None, 0, ('front', 'side', 'three', 'face'))
+        preview(arm, kind, 'bare', [], None, 0, ('facev',))
         preview(arm, kind, 'run', ['Hair_0', 'Out0'], 'run', 4, ('side',))
         preview(arm, kind, 'hair', ['Hair_2', 'Hat_3', 'Out5'], None, 0, ('three',))
         arm.animation_data.action = None; reset(arm)

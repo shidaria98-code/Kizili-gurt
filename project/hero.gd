@@ -55,7 +55,10 @@ func build(is_girl,style,is_friend=false,portrait_id=""):
 		for s in mi.mesh.get_surface_count():
 			var src=mi.mesh.surface_get_material(s)
 			var key=src.resource_name if src else "skin"
-			mi.set_surface_override_material(s,paint(key,tint))
+			if key=="face" and src is BaseMaterial3D:
+				mi.set_surface_override_material(s,face_material(src))
+			else:
+				mi.set_surface_override_material(s,paint(key,tint))
 		mi.visible=part_visible(nm,style)
 		if nm=="Head" and mi.mesh.get_blend_shape_count()>0:face_meshes.append(mi)
 		if nm.begins_with("Brow_") and mi.mesh.get_blend_shape_count()>0:brow_meshes.append(mi)
@@ -75,6 +78,16 @@ func part_visible(nm,style):
 	if nm.begins_with("Out"):return int(nm.substr(3,1))==style[3]
 	if nm.begins_with("Ski_") or nm.begins_with("Pole_"):return skiing
 	return true
+
+func face_material(src):
+	var m=StandardMaterial3D.new()
+	m.albedo_texture=src.albedo_texture
+	m.roughness=.7
+	m.rim_enabled=true
+	m.rim=.18
+	m.rim_tint=.6
+	m.diffuse_mode=BaseMaterial3D.DIFFUSE_BURLEY
+	return m
 
 func paint(key,tint):
 	if mats.has(key):return mats[key]
