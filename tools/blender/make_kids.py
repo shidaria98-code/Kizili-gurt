@@ -245,12 +245,12 @@ def body_mesh(girl):
     wai = add(0, 0, .86, .094 * k, .072, pel)
     che = add(0, 0, .99, .116 * k, .082, wai)
     nbs = add(0, 0, 1.095, .088 * k, .064, che)
-    nek = add(0, .003, 1.14, .037, .037, nbs)
-    nt2 = add(0, .006, 1.20, .036, .036, nek)
+    nek = add(0, .003, 1.14, .042, .042, nbs)
+    nt2 = add(0, .006, 1.20, .041, .041, nek)
     for s, x in (('L', 1), ('R', -1)):
-        sh = add(x * .118, 0, 1.075, .039, .041, nbs)
-        el = add(x * .14, .004, .85, .028, .029, sh)
-        wr = add(x * .15, -.002, .665, .021, .018, el)
+        sh = add(x * .118, 0, 1.075, .043, .045, nbs)
+        el = add(x * .14, .004, .85, .031, .032, sh)
+        wr = add(x * .15, -.002, .665, .023, .02, el)
         pm = add(x * .152, -.006, .625, .031, .0135, wr)     # ладонь
         for j, fx in enumerate((-.0105, -.0035, .0035, .0105)):   # 4 пальца
             fl = (.9, 1.0, .95, .8)[j]
@@ -260,10 +260,10 @@ def body_mesh(girl):
         th = add(x * (.152 - .026), -.012, .63, .010, .010, wr)           # большой палец
         t2 = add(x * (.152 - .034), -.027, .603, .0092, .0092, th)
         t3 = add(x * (.152 - .036), -.036, .587, .0078, .0078, t2)
-        hp = add(x * .07, 0, .735, .066, .068, pel)
-        kn_ = add(x * .075, -.004, .385, .048, .048, hp)
-        cf = add(x * .073, .006, .24, .044, .046, kn_)
-        an = add(x * .071, 0, .098, .031, .031, cf)
+        hp = add(x * .07, 0, .735, .074, .076, pel)
+        kn_ = add(x * .075, -.004, .385, .054, .054, hp)
+        cf = add(x * .073, .006, .24, .05, .052, kn_)
+        an = add(x * .071, 0, .098, .034, .034, cf)
         hl = add(x * .071, .02, .05, .029, .03, an)
         bl = add(x * .071, -.06, .038, .035, .022, hl)
         ts = add(x * .071, -.108, .03, .03, .017, bl)
@@ -289,19 +289,22 @@ def face_disp(ux, uy, uz):
         d += gs(ux, uz, s * .24, -.50, .055, .05, -.0022)      # уголки рта
         d += gs(ux, uz, s * .12, -.41, .07, .05, .0012)
     d += gs(ux, uz, 0, -.465, .2, .042, .0052)                 # верхняя губа
-    d += gs(ux, uz, 0, -.55, .19, .05, .0062)                  # нижняя губа
+    d += gs(ux, uz, 0, -.55, .19, .05, .0042)                  # нижняя губа
     d += gs(ux, uz, 0, -.505, .3, .012, -.0042)                # линия рта
     d += gs(ux, uz, 0, -.64, .15, .04, -.0032)                 # ямка под губой
-    d += gs(ux, uz, 0, -.84, .2, .11, .0085)                   # подбородок
+    d += gs(ux, uz, 0, -.84, .2, .11, .0045)                   # подбородок
     d += gs(ux, uz, 0, -.37, .06, .03, -.0015)                 # желобок
     return d * f * HS
 
+HEAD_U = []
 def head_mesh():
     seg, rings = 168, 112
+    HEAD_U.clear()
     bm = bmesh.new(); bmesh.ops.create_uvsphere(bm, u_segments=seg, v_segments=rings, radius=1.0)
     cols = []
     for v in bm.verts:
         ux, uy, uz = v.co.x, v.co.y, v.co.z
+        HEAD_U.append((ux, uy, uz))
         # уменьшаем челюсть, делаем лицо плоскостнее
         t = max(0., -uz)
         wx = 1 - .17 * t ** 1.5
@@ -330,6 +333,48 @@ def head_mesh():
     me = bpy.data.meshes.new('Head'); bm.to_mesh(me); bm.free()
     # порядок вершин сохраняется
     return me, cols
+
+
+def gauss(ux, uz, cx, cz, sx, sz):
+    return math.exp(-((ux - cx) / sx) ** 2 - ((uz - cz) / sz) ** 2)
+
+def add_expression(ob):
+    """формы лица: smile, sad, open (рот), для бровей up, frown"""
+    me = ob.data
+    base = [v.co.copy() for v in me.vertices]
+    ob.shape_key_add(name='Basis', from_mix=False)
+    def make(name, fn):
+        sk = ob.shape_key_add(name=name, from_mix=False)
+        for i, (ux, uy, uz) in enumerate(HEAD_U):
+            if uy > -.15: continue
+            d = fn(ux, uy, uz)
+            if d is not None: sk.data[i].co = base[i] + Vector(d)
+    def smile(ux, uy, uz):
+        sgn = 1 if ux > 0 else -1
+        g = gauss(abs(ux), uz, .2, -.51, .13, .075)
+        c = gauss(abs(ux), uz, .42, -.32, .2, .14)
+        return (sgn * .0045 * HS * g, -.002 * HS * g, (.011 * g + .005 * c) * HS)
+    def sad(ux, uy, uz):
+        g = gauss(abs(ux), uz, .2, -.52, .12, .07)
+        return (0, 0, -.008 * HS * g)
+    def opn(ux, uy, uz):
+        g = gauss(ux, uz, 0, -.57, .22, .12) * (1 if uz < -.5 else .45)
+        up = gauss(ux, uz, 0, -.465, .16, .04)
+        return (0, 0, (-.017 * g + .002 * up) * HS)
+    make('smile', smile); make('sad', sad); make('open', opn)
+    return ob
+
+def add_brow_keys(ob):
+    me = ob.data
+    base = [v.co.copy() for v in me.vertices]
+    cx = sum(abs(v.x) for v in base) / max(1, len(base))
+    ob.shape_key_add(name='Basis', from_mix=False)
+    up = ob.shape_key_add(name='up', from_mix=False)
+    fr = ob.shape_key_add(name='frown', from_mix=False)
+    for i, b in enumerate(base):
+        up.data[i].co = b + Vector((0, 0, .009 * HS))
+        inner = 1 if abs(b.x) < cx else -1
+        fr.data[i].co = b + Vector((0, 0, -.007 * HS * inner + .001 * HS))
 
 def surface_point(ux, uz):
     """точка поверхности головы на передней стороне по (ux,uz) единичной сферы."""
@@ -499,7 +544,7 @@ def hats(girl):
     return out
 
 # ---------------------------------------------------------------- одежда
-def shirt(name, long_sleeve=True, sleeve_end=.70, hem=.78, bulk=.011, neck=1.125):
+def shirt(name, long_sleeve=True, sleeve_end=.70, hem=.745, bulk=.011, neck=1.125):
     V = []; E = []
     def add(x, y, z, rx, ry, p=None):
         V.append((x, y, z, rx, ry)); i = len(V) - 1
@@ -512,8 +557,8 @@ def shirt(name, long_sleeve=True, sleeve_end=.70, hem=.78, bulk=.011, neck=1.125
     nb = add(0, 0, 1.095, .090 + b, .068 + b, c)
     n = add(0, .003, neck, .044 + b * .3, .044 + b * .3, nb)
     for s, x in (('L', 1), ('R', -1)):
-        sh = add(x * .118, 0, 1.075, .045 + b, .047 + b, nb)
-        el = add(x * .14, .004, .85, .033 + b, .034 + b, sh)
+        sh = add(x * .118, 0, 1.075, .049 + b, .051 + b, nb)
+        el = add(x * .14, .004, .85, .036 + b, .037 + b, sh)
         zend = sleeve_end
         t = (.85 - zend) / (.85 - .66)
         ex = .14 + (.15 - .14) * t
@@ -526,7 +571,7 @@ def open_ends(me, hem, sleeve_end, bottom_plane=True):
     me = cut_faces(me, lambda p: (abs(p.x) < .125 and p.z < hem - .0) or (abs(p.x) >= .125 and p.z < sleeve_end - .0) or (p.z > 1.155 and abs(p.x) < .075), .004)
     return me
 
-def trousers(name, short=False, bulk=.012, waist=.865):
+def trousers(name, short=False, bulk=.012, waist=.905):
     V = []; E = []
     def add(x, y, z, rx, ry, p=None):
         V.append((x, y, z, rx, ry)); i = len(V) - 1
@@ -536,18 +581,18 @@ def trousers(name, short=False, bulk=.012, waist=.865):
     wa = add(0, 0, waist, .097 + b, .076 + b)
     pe = add(0, 0, .76, .114 + b, .090 + b, wa)
     for s, x in (('L', 1), ('R', -1)):
-        hp = add(x * .07, 0, .72, .069 + b, .071 + b, pe)
-        kn = add(x * .075, -.004, .385, .051 + b, .051 + b, hp)
+        hp = add(x * .07, 0, .72, .078 + b, .08 + b, pe)
+        kn = add(x * .075, -.004, .385, .057 + b, .057 + b, hp)
         if short: break
-        cf = add(x * .073, .006, .24, .047 + b, .049 + b, kn)
-        an = add(x * .071, 0, .13, .037 + b * .6, .037 + b * .6, cf)
+        cf = add(x * .073, .006, .24, .053 + b, .055 + b, kn)
+        an = add(x * .071, 0, .13, .04 + b * .6, .04 + b * .6, cf)
     me = skin_mesh(name, V, E, 2)
     zc = .30 if short else .095
     me = cut_faces(me, lambda p: p.z < zc or p.z > waist + .03, .004)
     return me
 
 def sarafan(name):
-    prof = [(1.09, .105, .082), (1.04, .125, .092), (.98, .122, .09), (.93, .104, .078), (.88, .108, .082), (.78, .16, .125), (.55, .21, .175), (.30, .255, .215), (.16, .275, .232)]
+    prof = [(1.075, .122, .096), (1.04, .134, .098), (.98, .122, .09), (.93, .104, .078), (.88, .108, .082), (.78, .16, .125), (.55, .21, .175), (.30, .255, .215), (.16, .275, .232)]
     me = lathe(name, prof, 56, fold=.035, folds=11)
     # плечевые лямки
     return me
@@ -569,7 +614,7 @@ def vest(name):
         return i
     h = add(0, 0, .80, .138, .108); w = add(0, 0, .86, .118, .094, h); c = add(0, 0, .99, .142, .104, w)
     nb = add(0, 0, 1.095, .108, .08, c); n = add(0, 0, 1.12, .054, .054, nb)
-    add(.090, 0, 1.08, .044, .048, nb); add(-.090, 0, 1.08, .044, .048, nb)
+    add(.105, 0, 1.075, .064, .066, nb); add(-.105, 0, 1.075, .064, .066, nb)
     me = skin_mesh(name, V, E, 2)
     return cut_faces(me, lambda p: p.z < .80 or p.z > 1.15, .004)
 
@@ -691,8 +736,11 @@ def build(kind):
     skin = hexc(MATS['skin']); cols = [skin] * len(bm.vertices)
     register(bm, 'Body', 'skin', colors=cols)
     hm, hcols = head_mesh()
-    register(hm, 'Head', 'skin', rigid='head', colors=hcols)
+    hob = register(hm, 'Head', 'skin', rigid='head', colors=hcols)
+    add_expression(hob)
     eyes_parts(); ears_nose_parts()
+    for ob in parts:
+        if ob.name.startswith('Brow_'): add_brow_keys(ob)
     register(shoes(), 'Shoes', 'shoe')
     for i, m in hairs(girl).items(): register(m, 'Hair_%d' % i, 'hair')
     for i, m in hats(girl).items():

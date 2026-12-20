@@ -21,6 +21,9 @@ var base_albedo={}
 var bones={}
 var foot_rest={}
 var blink_t=0.
+var face_meshes=[]
+var brow_meshes=[]
+var sm_cur=0.
 
 func bone_id(n):
 	var i=skel.find_bone(n)
@@ -54,6 +57,8 @@ func build(is_girl,style,is_friend=false,portrait_id=""):
 			var key=src.resource_name if src else "skin"
 			mi.set_surface_override_material(s,paint(key,tint))
 		mi.visible=part_visible(nm,style)
+		if nm=="Head" and mi.mesh.get_blend_shape_count()>0:face_meshes.append(mi)
+		if nm.begins_with("Brow_") and mi.mesh.get_blend_shape_count()>0:brow_meshes.append(mi)
 	var players=rig.find_children("*","AnimationPlayer",true,false)
 	if players.size()>0:
 		player=players[0]
@@ -179,7 +184,24 @@ func ride_ik():
 		var gt=inv*(grip+bike_ref.global_transform.basis.z*.04+Vector3(0,.02,0))
 		two_bone(bones["upper_arm."+s],bones["forearm."+s],bones["hand."+s],gt,Vector3(0,-.6,.2)+sidev*(.7 if i==0 else -.7))
 
+func shape(mi,name,v):
+	var i=mi.find_blend_shape_by_name(name)
+	if i>=0:mi.set_blend_shape_value(i,clampf(v,0.,1.))
+
+func face_expr(dt):
+	var target=clampf(base_smile*.9+.12*gait+.3*focus,0.,1.)
+	sm_cur=lerpf(sm_cur,target,1.-exp(-dt*6.))
+	var talk=.16*focus*(.5+.5*sin(clock*9.))
+	for mi in face_meshes:
+		shape(mi,"smile",sm_cur)
+		shape(mi,"open",talk)
+		shape(mi,"sad",0.)
+	for mi in brow_meshes:
+		shape(mi,"up",.6*focus+.15*sm_cur)
+		shape(mi,"frown",0.)
+
 func head_extras(dt):
+	face_expr(dt)
 	var yaw=clampf(head_look,-1.,1.)*.6
 	look_yaw=lerpf(look_yaw,yaw,1.-exp(-dt*8.))
 	if absf(look_yaw)>.001:
