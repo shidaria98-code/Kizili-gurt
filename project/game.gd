@@ -583,7 +583,7 @@ func pic(parent,file):
 	parent.add_child(t)
 	t.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	t.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	if OS.has_feature("web") and file.begins_with("pages/") and not FileAccess.file_exists(ROOT+file):
+	if file.begins_with("pages/") and not FileAccess.file_exists(ROOT+file):
 		web_page(t,current,pg)
 	else:t.texture=tex(file)
 	if file.ends_with(".png") and file!="logo.png":t.material=print_material
@@ -929,9 +929,17 @@ func setup_hud():
 func issue_path(i):
 	return "user://kizili-2026-%d.zip"%i
 
+func local_issue(i):
+	# редактор/ПК: выпуски лежат рядом с проектом (../issue-N.zip)
+	if OS.has_feature("web"):return ""
+	var p=ProjectSettings.globalize_path("res://").path_join("../issue-%d.zip"%i).simplify_path()
+	return p if FileAccess.file_exists(p) else ""
+
 func issue_image(i,n):
 	var book=ZIPReader.new()
-	if book.open(issue_path(i))!=OK:return null
+	var src=local_issue(i)
+	if src=="":src=issue_path(i)
+	if book.open(src)!=OK:return null
 	var bytes=book.read_file("data/pages/%d-%d.jpg"%[i,n])
 	book.close()
 	var im=Image.new()
@@ -939,9 +947,12 @@ func issue_image(i,n):
 	return ImageTexture.create_from_image(im)
 
 func web_page(t,i,n):
-	var cached=issue_image(i,n) if FileAccess.file_exists(issue_path(i)) else null
+	var cached=issue_image(i,n) if (local_issue(i)!="" or FileAccess.file_exists(issue_path(i))) else null
 	if cached:
 		t.texture=cached
+		return
+	if not OS.has_feature("web"):
+		layout(caption(overlay,"№ %d: файл issue-%d.zip не найден рядом с проектом"%[i,i],26,GOLD),-420,-30,840,60,.5,.5)
 		return
 	var status=layout(caption(overlay,"№ %d   …"%i,32,GOLD),-250,-40,500,80,.5,.5)
 	var request=HTTPRequest.new()
