@@ -297,7 +297,7 @@ def face_disp(ux, uy, uz):
     return d * f * HS
 
 def head_mesh():
-    seg, rings = 72, 48
+    seg, rings = 168, 112
     bm = bmesh.new(); bmesh.ops.create_uvsphere(bm, u_segments=seg, v_segments=rings, radius=1.0)
     cols = []
     for v in bm.verts:
@@ -375,7 +375,7 @@ def ears_nose_parts():
 # ---------------------------------------------------------------- волосы, шапки
 def hair_cap(name, girl, hl_front=.05, hl_side=-.01, hl_back=-.075, grow=.011, flare=0., clumps=.0035, part=0.):
     """оболочка вокруг головы выше линии роста (размеры заданы для головы без HS)."""
-    bm = bmesh.new(); bmesh.ops.create_uvsphere(bm, u_segments=56, v_segments=36, radius=1.0)
+    bm = bmesh.new(); bmesh.ops.create_uvsphere(bm, u_segments=176, v_segments=112, radius=1.0)
     keep = []
     for v in bm.verts:
         ux, uy, uz = v.co.x, v.co.y, v.co.z

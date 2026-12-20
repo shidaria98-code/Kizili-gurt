@@ -158,9 +158,13 @@ func two_bone(a,b,c,target,pole):
 func ride_ik():
 	if not bike_ref or pedal_refs.size()<2:return
 	rig.position=Vector3.ZERO
-	var seat=bike_ref.to_global(Vector3(0,1.79,.07))
+	var seat=bike_ref.to_global(Vector3(0,2.0,.07))
 	var hip_w=skel.global_transform*gpose(bones["hips"]).origin
 	rig.global_position+=seat-hip_w
+	rot_global(bones["spine"],Vector3.RIGHT,.2)
+	rot_global(bones["chest"],Vector3.RIGHT,.16)
+	rot_global(bones["neck"],Vector3.RIGHT,-.14)
+	rot_global(bones["head"],Vector3.RIGHT,-.18)
 	var inv=skel.global_transform.affine_inverse()
 	var fwd=(inv.basis*(-bike_ref.global_transform.basis.z)).normalized()
 	var sidev=Vector3.UP.cross(fwd).normalized()
@@ -171,7 +175,7 @@ func ride_ik():
 		var knee_pole=fwd+Vector3(0,.15,0)+sidev*(.25 if i==0 else -.25)
 		two_bone(bones["thigh."+s],bones["shin."+s],bones["foot."+s],inv*tgt,knee_pole)
 		set_gbasis(bones["foot."+s],foot_rest[s])
-		var grip=bike_ref.to_global(Vector3(.46*(1 if i==0 else -1),1.80,-.50))
+		var grip=bike_ref.to_global(Vector3(.46*(1 if i==0 else -1),2.02,-.50))
 		var gt=inv*(grip+bike_ref.global_transform.basis.z*.04+Vector3(0,.02,0))
 		two_bone(bones["upper_arm."+s],bones["forearm."+s],bones["hand."+s],gt,Vector3(0,-.6,.2)+sidev*(.7 if i==0 else -.7))
 

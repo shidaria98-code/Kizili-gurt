@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode unshaded,cull_disabled,depth_prepass_alpha;
+render_mode unshaded,cull_disabled;
 uniform sampler2D ink : source_color,filter_linear_mipmap,repeat_disable;
 uniform vec3 hero_position;
 varying float tint;
@@ -28,8 +28,10 @@ void vertex(){
 }
 void fragment(){
     vec4 leaf=texture(ink,UV+vec2(.0024*sin(UV.y*19.+TIME*.9+UV.x*5.)*(1.-UV.y),0.));
-    if(leaf.a<.32 || show_tree<.01)discard;
-    ALPHA=show_tree*smoothstep(.32,.58,leaf.a);
+    float dither=fract(52.9829189*fract(dot(FRAGCOORD.xy,vec2(.06711056,.00583715))));
+    if(leaf.a<.5 || show_tree<dither)discard;
+    ALPHA=1.;
+    ALPHA_SCISSOR_THRESHOLD=.5;
     float haze=smoothstep(25.,156.,length(VERTEX));
     vec3 c=leaf.rgb*tint;
     c=mix(vec3(dot(c,vec3(.29,.56,.15))),c,.94)*vec3(.99,.98,.95);

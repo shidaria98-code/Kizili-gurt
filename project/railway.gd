@@ -75,7 +75,10 @@ func multi(mesh,color,xforms):
 	add_child(n)
 
 func ground(x):
-	return game.height(Vector2(x,Z0))
+	return raw_height(clampf(x,-250.,250.),Z0)
+
+func river_x():
+	return game.stream(Z0)
 
 func build(g):
 	game=g
@@ -95,7 +98,8 @@ func build(g):
 		var pitch=atan2(y2-y1,STEP)
 		var len=sqrt(STEP*STEP+(y2-y1)*(y2-y1))+.05
 		var rot=Basis(Vector3(0,0,1),pitch)
-		ballast.append(Transform3D(rot*Basis.from_scale(Vector3(len,1.3,4.1)),mid+Vector3(0,-.5,0)))
+		if absf(mid.x-river_x())>10.5:
+			ballast.append(Transform3D(rot*Basis.from_scale(Vector3(len,1.3,4.1)),mid+Vector3(0,-.5,0)))
 		rails_a.append(Transform3D(rot*Basis.from_scale(Vector3(len,.16,.1)),mid+Vector3(0,.33,-GAUGE)))
 		rails_b.append(Transform3D(rot*Basis.from_scale(Vector3(len,.16,.1)),mid+Vector3(0,.33,GAUGE)))
 		for s in 2:
@@ -107,8 +111,29 @@ func build(g):
 	multi(unit,"4a4640",sleepers)
 	multi(unit,"7c7f86",rails_a)
 	multi(unit,"7c7f86",rails_b)
+	bridge()
 	build_train()
 	train.visible=false
+
+func bridge():
+	var sx=river_x()
+	var y=ground(sx)
+	var b=Node3D.new()
+	b.position=Vector3(sx,y,Z0)
+	add_child(b)
+	box(b,Vector3(0,-.15,0),Vector3(22,.7,4.6),"4a5057")
+	for s in [-1,1]:
+		box(b,Vector3(0,1.15,s*2.2),Vector3(22,.18,.2),"59616a")
+		box(b,Vector3(0,.2,s*2.2),Vector3(22,.2,.2),"59616a")
+		for i in range(-5,6):
+			box(b,Vector3(i*2.0,.7,s*2.2),Vector3(.14,1.0,.14),"59616a")
+			if i<5:
+				var d=box(b,Vector3(i*2.0+1.,.7,s*2.2),Vector3(.12,1.15,.12),"59616a",Vector3(0,0,.95*(1 if i%2 else -1)))
+	for px in [-8.5,0.,8.5]:
+		box(b,Vector3(px,-5.2,0),Vector3(2.0,9.,3.6),"8c8b84")
+		box(b,Vector3(px,-.6,0),Vector3(2.4,.5,4.2),"6f6e68")
+	for ex in [-11.5,11.5]:
+		box(b,Vector3(ex,-1.2,0),Vector3(3.2,2.4,4.6),"8c8b84")
 
 func car(parent,x,color,roof="5b4a3d"):
 	var c=Node3D.new()
@@ -116,8 +141,9 @@ func car(parent,x,color,roof="5b4a3d"):
 	parent.add_child(c)
 	box(c,Vector3(0,1.0,0),Vector3(9.,.5,2.5),"3b3834")
 	box(c,Vector3(0,2.5,0),Vector3(9.,2.6,2.5),color)
-	box(c,Vector3(0,3.95,0),Vector3(9.3,.3,2.8),roof)
-	box(c,Vector3(0,4.25,0),Vector3(8.4,.3,2.2),roof)
+	var barrel=cyl(c,Vector3(0,3.55,0),1.4,9.3,roof,Vector3(0,0,PI/2),24)
+	barrel.scale=Vector3(.42,1.,1.)
+	box(c,Vector3(0,3.8,0),Vector3(9.3,.12,2.8),roof)
 	for i in 5:
 		var wx=-3.4+i*1.7
 		for s in [-1,1]:
@@ -150,7 +176,8 @@ func build_train():
 	cyl(loco,Vector3(3.6,4.8,0),.5,.3,"1f2326")
 	cyl(loco,Vector3(1.0,3.9,0),.42,.8,"c59a3b",Vector3.ZERO,14)
 	box(loco,Vector3(-2.6,3.1,0),Vector3(3.2,3.2,2.5),"a8352b")
-	box(loco,Vector3(-2.6,4.85,0),Vector3(3.7,.3,2.9),"3e3a37")
+	var cab_roof=cyl(loco,Vector3(-2.6,4.7,0),1.5,3.9,"3e3a37",Vector3(0,0,PI/2),24)
+	cab_roof.scale=Vector3(.3,1.,1.)
 	for s in [-1,1]:
 		box(loco,Vector3(-2.6,3.4,s*1.27),Vector3(1.4,1.1,.06),"f3e6bf")
 		box(loco,Vector3(-2.6,3.4,s*1.29),Vector3(1.1,.85,.05),"46687a")
@@ -167,7 +194,8 @@ func build_train():
 	train.add_child(tender)
 	cars.append(tender)
 	box(tender,Vector3(0,1.0,0),Vector3(6.,.5,2.5),"2f2d2a")
-	box(tender,Vector3(0,2.4,0),Vector3(5.8,2.0,2.4),"2f3a40")
+	var tank=cyl(tender,Vector3(0,2.5,0),1.2,5.8,"2f3a40",Vector3(0,0,PI/2),24)
+	tank.scale=Vector3(.85,1.,1.)
 	box(tender,Vector3(0,3.55,0),Vector3(5.2,.5,2.0),"3a2f28")
 	for wx in [-1.8,1.8]:
 		for s in [-1,1]:

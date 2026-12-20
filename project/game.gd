@@ -116,7 +116,8 @@ func level_ground(p,h):
 		if zn[0] is String:
 			var dz=absf(p.y-zn[1])
 			if dz<zn[2]+zn[3] and absf(p.x)<zn[4]:
-				h=lerpf(h,preload("res://railway.gd").raw_height(clampf(p.x,-250.,250.),zn[1]),1.-smoothstep(zn[2],zn[2]+zn[3],dz))
+				var keep_river=smoothstep(6.,13.,absf(p.x-stream(zn[1])))
+				h=lerpf(h,preload("res://railway.gd").raw_height(clampf(p.x,-250.,250.),zn[1]),(1.-smoothstep(zn[2],zn[2]+zn[3],dz))*keep_river)
 			continue
 		var d=p.distance_to(zn[0])
 		if d<zn[1]+zn[2]:
@@ -1322,7 +1323,7 @@ func guide():
 		last_goal=key
 		for i in trails.size():
 			trails[i].visible=i+1<route.size()
-			if trails[i].visible:trails[i].position=at(route[i+1],.85)
+			if trails[i].visible:trails[i].position=at(route[i+1],.12 if USE_HERO else .85)
 	if route.size()>1:
 		for p in route:
 			if p.distance_to(pos)>3:return p
@@ -1479,7 +1480,7 @@ func _process(dt):
 		var heading=atan2(-v.x,-v.y)
 		turn_angle=angle_difference(hero.rotation.y,heading)
 		hero.rotation.y=lerp_angle(hero.rotation.y,heading,1.-exp(-dt*9.))
-		if riding:wheel_phase=fmod(wheel_phase+pos.distance_to(start)/.49,TAU)
+		if riding:wheel_phase=fmod(wheel_phase+pos.distance_to(start)/1.25,TAU)
 		stride+=pos.distance_to(start)*(1. if riding else lerpf(Walker.WALK_PHASE,Walker.RUN_PHASE,walker.running_mix))
 	walker.attend(dt,turn_angle,false)
 	walker.pose(dt,stride,pos!=start,riding,running)
@@ -1681,10 +1682,10 @@ func start_lane():
 			spokes.append(shape(bike,wheel.position,Vector3(.03,.81,.03),"f3eacc"))
 		shape(bike,Vector3(0,.83,z*.76),Vector3(.09,.91,.09),"D74325").rotation.x=-signf(z)*.6
 	shape(bike,Vector3(0,1,0),Vector3(.12,.12,1.42),"D74325")
-	shape(bike,Vector3(0,1.39,-.59),Vector3(.078,.82,.078),"355460").rotation.x=.17
-	shape(bike,Vector3(0,1.78,-.52),Vector3(.93,.085,.085),"293642")
-	shape(bike,Vector3(0,1.35,.04),Vector3(.084,.76,.084),"355460")
-	shape(bike,Vector3(0,1.68,.04),Vector3(.36,.13,.42),"674523",1)
+	shape(bike,Vector3(0,1.5,-.59),Vector3(.078,1.0,.078),"355460").rotation.x=.17
+	shape(bike,Vector3(0,2.0,-.52),Vector3(.93,.085,.085),"293642")
+	shape(bike,Vector3(0,1.42,.04),Vector3(.084,.96,.084),"355460")
+	shape(bike,Vector3(0,1.9,.04),Vector3(.36,.13,.42),"674523",1)
 	for side in [-1,1]:
 		var crank=Node3D.new()
 		bike.add_child(crank)
@@ -1757,7 +1758,7 @@ func toggle_bike():
 	save_game()
 	update_world(0)
 func tick_lane(dt,cp):
-	bike.position=at(pos if riding else parked,.69)
+	bike.position=at(pos if riding else parked,.0 if USE_HERO else .69)
 	bike.rotation.y=hero.rotation.y if riding else -1.35
 	if skiing and pos.y>-190.:skiing=false
 	ski_button.visible=pos.y<-196. and not riding
