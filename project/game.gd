@@ -1371,10 +1371,15 @@ func guide():
 			if p.distance_to(pos)>3:return p
 	return loc(target) if stop<0 else encounters[stop][1]
 # Время суток берётся из часов игрока: рассвет, день, закат, ночь.
+# Временно: постоянный день для отладки. -1. = по часам игрока.
+const FORCE_HOUR=12.8
 func day_state():
 	var t=Time.get_time_dict_from_system()
 	var d=Time.get_date_dict_from_system()
 	var hour=t.hour+t.minute/60.+t.second/3600.
+	if FORCE_HOUR>=0.:
+		hour=FORCE_HOUR
+		d.month=6;d.day=21
 	var doy=float(d.day)+30.4*(d.month-1)
 	var season=sin(TAU*(doy-80.)/365.)
 	var daylen=12.+4.6*season

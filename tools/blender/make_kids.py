@@ -711,6 +711,47 @@ def hats(girl):
     return out
 
 # ---------------------------------------------------------------- одежда
+def wrinkle(me, zones, seed=1):
+    """складки ткани: смещение вдоль нормали; zones=[(z0, разброс, амплитуда, частота, наклон, |x|мин, |x|макс)]"""
+    import random
+    bm = bmesh.new(); bm.from_mesh(me); bm.verts.ensure_lookup_table()
+    bm.normal_update()
+    rnd = random.Random(seed)
+    for v in bm.verts:
+        d = 0.
+        ang = math.atan2(v.co.y, v.co.x - (.14 if v.co.x > .115 else -.14 if v.co.x < -.115 else (.07 if v.co.x > .0 else -.07) if v.co.z < .75 else 0))
+        for (z0, sp, amp, fr, tilt, x0, x1) in zones:
+            ax = abs(v.co.x)
+            if ax < x0 or ax > x1: continue
+            g = math.exp(-((v.co.z - z0) / sp) ** 2)
+            d += amp * g * math.sin(fr * ang + tilt * v.co.z * 60 + (1.3 if v.co.x < 0 else 0))
+        v.co += v.normal * d
+    bm.to_mesh(me); bm.free()
+    for p in me.polygons: p.use_smooth = True
+    return me
+
+def embroid(name, z, rx, ry, n=30, s=.0105, dots=True):
+    """вышивка ромбами и точками по кольцу (орнамент как в журнале)"""
+    out = []
+    for i in range(n):
+        a = 2 * math.pi * i / n
+        px, py = math.sin(a) * rx * 1.01, math.cos(a) * ry * 1.01
+        rot = Euler((0, 0, -a))
+        out.append(ellipsoid_mesh(name, (px, py, z), (s * .8, .0035, s * 1.25), rot, 4, 2))
+        if dots:
+            b = a + math.pi / n
+            out.append(ellipsoid_mesh(name, (math.sin(b) * rx * 1.01, math.cos(b) * ry * 1.01, z), (.0032, .0032, .0032), Euler((0, 0, -b)), 8, 5))
+    return merge_meshes(name, out)
+
+def sleeve_embroid(name, z, r, n=12):
+    out = []
+    for sx in (-1, 1):
+        t = (.85 - z) / (.85 - .66); cx = .14 + (.15 - .14) * t
+        for i in range(n):
+            a = 2 * math.pi * i / n
+            out.append(ellipsoid_mesh(name, (sx * cx + math.sin(a) * r * 1.02, math.cos(a) * r * 1.02, z), (.0075, .003, .0095), Euler((0, 0, -a)), 4, 2))
+    return merge_meshes(name, out)
+
 def shirt(name, long_sleeve=True, sleeve_end=.70, hem=.745, bulk=.011, neck=1.125):
     V = []; E = []
     def add(x, y, z, rx, ry, p=None):
@@ -756,6 +797,7 @@ def trousers(name, short=False, bulk=.012, waist=.905):
     me = skin_mesh(name, V, E, 2)
     zc = .30 if short else .095
     me = cut_faces(me, lambda p: p.z < zc or p.z > waist + .03, .004)
+    me = wrinkle(me, [(.385, .06, .0045, 8, .6, .0, .2), (.72, .07, .0035, 6, .4, .0, .2), (.15, .05, .0022, 10, .0, .0, .2), (.30, .05, .003, 7, .8, .0, .2)], 5)
     return me
 
 def sarafan(name):
@@ -857,6 +899,7 @@ def outfit_parts(girl, o):
     def shirt_part(sleeve_end, hem, mt='under', bulk=.011, neck_collar=None):
         m, se, hm = shirt('t', True, sleeve_end, hem, bulk)
         m = open_ends(m, hem, sleeve_end)
+        m = wrinkle(m, [(.85, .05, .0042, 7, .0, .12, .2), (.92, .06, .003, 6, .3, .0, .11), (.80, .05, .0032, 9, .5, .0, .12), (.72, .05, .002, 8, .0, .12, .2)], 3)
         P.append(('top', m, mt, None))
     if o == 0:     # куртка
         shirt_part(.665, .765, 'cloth', .019)
@@ -864,17 +907,17 @@ def outfit_parts(girl, o):
         P.append(('bot', trousers('b', False, .012), 'denim', None))
     elif o == 1:   # нарядная кофта (вышивка по вороту, манжетам и подолу)
         shirt_part(.665, .80, 'cloth', .012)
-        P.append(('top2', merge_meshes('trimz', [band('hem', .81, .122, .098, .012), sleeve_band('cuf', .672, 0, .033, .012), collar('co', .056, 1.133, .062)]), 'trim', None))
+        P.append(('top2', merge_meshes('trimz', [band('hem', .81, .122, .098, .012), sleeve_band('cuf', .672, 0, .033, .012), collar('co', .056, 1.133, .062), embroid('e1', .81, .122, .098), embroid('e2', 1.14, .058, .062, 14, .006, False), sleeve_embroid('e3', .672, .033)]), 'trim', None))
         if girl: P.append(('bot', skirt('sk', .40), 'denim', (.86, .46)))
         else: P.append(('bot', trousers('b', False, .012), 'denim', None))
     elif o == 2:   # сарафан / косоворотка
         if girl:
             shirt_part(.665, .80, 'under', .010)
             P.append(('top2', sarafan('sar'), 'cloth', (.88, .16)))
-            P.append(('top3', band('hm', .20, .285, .243, .012), 'trim', (.88, .16)))
+            P.append(('top3', merge_meshes('hmz', [band('hm', .20, .279, .237, .012), embroid('e4', .245, .268, .227, 36, .013), embroid('e5', .155, .283, .24, 36, .008, False)]), 'trim', (.88, .16)))
         else:
             shirt_part(.665, .70, 'cloth', .013)
-            P.append(('top2', merge_meshes('tr', [band('belt', .865, .108, .086, .014), collar('co', .056, 1.133, .062), sleeve_band('cuf', .672, 0, .033, .012)]), 'trim', None))
+            P.append(('top2', merge_meshes('tr', [band('belt', .865, .108, .086, .014), collar('co', .056, 1.133, .062), sleeve_band('cuf', .672, 0, .033, .012), embroid('e6', 1.10, .098, .074, 26, .0095), embroid('e7', .865, .108, .086, 30, .007, False), sleeve_embroid('e8', .672, .033)]), 'trim', None))
             P.append(('bot', trousers('b', False, .012), 'denim', None))
     elif o == 3:   # Кизилиё плащ
         shirt_part(.665, .80, 'under', .010)
@@ -888,7 +931,7 @@ def outfit_parts(girl, o):
         P.append(('bot', trousers('b', False, .012), 'denim', None))
     else:          # Кизилиё кофта
         shirt_part(.665, .79, 'cloth', .016)
-        P.append(('top2', merge_meshes('tz', [band('b1', .985, .140, .106, .03), band('b2', .87, .118, .094, .012), sleeve_band('s1', .80, 0, .036, .02)]), 'trim', None))
+        P.append(('top2', merge_meshes('tz', [band('b1', .985, .140, .106, .03), band('b2', .87, .118, .094, .012), sleeve_band('s1', .80, 0, .036, .02), embroid('e9', .985, .142, .106, 34, .011), embroid('e10', .87, .119, .095, 30, .006, False)]), 'trim', None))
         P.append(('bot', trousers('b', False, .012), 'denim', None) if not girl else ('bot', skirt('sk', .46), 'denim', (.86, .40)))
     return P
 
