@@ -4,6 +4,7 @@ uniform sampler2D ink : source_color,filter_linear_mipmap,repeat_disable;
 uniform vec3 hero_position;
 varying float tint;
 varying float show_tree;
+varying float north;
 void vertex(){
     vec3 root=MODEL_MATRIX[3].xyz;
     vec3 to_camera=CAMERA_POSITION_WORLD-root;
@@ -22,6 +23,7 @@ void vertex(){
     float near_lens=smoothstep(.56*h+2.,.84*h+3.,length(to_camera.xz));
     show_tree=near_lens*mix(1.,clear_view,smoothstep(-5.,.25,along));
     tint=.89+.09*cos(phase);
+    north=smoothstep(-198.,-224.,root.z);
     if(sin(phase)<0.)UV.x=1.-UV.x;
 }
 void fragment(){
@@ -31,5 +33,6 @@ void fragment(){
     float haze=smoothstep(25.,156.,length(VERTEX));
     vec3 c=leaf.rgb*tint;
     c=mix(vec3(dot(c,vec3(.29,.56,.15))),c,.94)*vec3(.99,.98,.95);
+    c=mix(c,vec3(.93,.96,1.),north*(.35+.5*(1.-UV.y))*step(.2,leaf.a));
     ALBEDO=mix(c,vec3(.66,.70,.62),haze*.10);
 }

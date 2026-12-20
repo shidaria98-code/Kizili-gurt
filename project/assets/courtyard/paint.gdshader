@@ -118,6 +118,11 @@ void fragment(){
         base*=.88+.12*smoothstep(.16,.67,patch);
         vec2 d=max(abs(p)-vec2(6.,4.5),vec2(0.));
         base*=.64+.36*smoothstep(0.,2.8,length(d));
+        float snow=smoothstep(-194.,-212.,wp.z+(blot-.5)*22.+(stroke-.5)*8.);
+        vec3 drift=mix(vec3(.80,.86,.94),vec3(.97,.98,1.),f)*(.95+.07*fleck);
+        drift=mix(drift,vec3(.70,.77,.88),smoothstep(.25,.0,slope)*.5);
+        if(road)drift=mix(drift,vec3(.76,.74,.72),.45*(1.-smoothstep(.0,1.,abs(UV.x*2.-1.))));
+        base=mix(base,drift,snow);
     }
     if(!house && !trim && !timber && slope>.55){
         vec2 uv=vec2(dot(wp.xz,vec2(-axis.y,axis.x)),dot(wp.xz,axis))/1024.+.5;

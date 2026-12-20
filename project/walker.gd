@@ -141,8 +141,8 @@ func part(parent,mesh,p,color):
 
 func oval(parent,p,r,color,tilt=0.):
 	var sphere=SphereMesh.new()
-	sphere.radial_segments=26 if parent==head else 18
-	sphere.rings=16 if parent==head else 10
+	sphere.radial_segments=32 if parent==head else 26
+	sphere.rings=20 if parent==head else 14
 	var node=part(parent,sphere,p,color)
 	node.scale=r*2.
 	node.rotation.z=tilt
@@ -153,7 +153,7 @@ func line(parent,a,b,r,color):
 	m.top_radius=r
 	m.bottom_radius=r
 	m.height=a.distance_to(b)
-	m.radial_segments=9
+	m.radial_segments=16
 	var node=part(parent,m,(a+b)*.5,color)
 	node.quaternion=Quaternion(Vector3.UP,(b-a).normalized())
 
@@ -166,8 +166,8 @@ func cloth(parent,y,h,top,bottom,color):
 		m.height=h
 		m.top_radius=top
 		m.bottom_radius=bottom
-		m.radial_segments=28 if cut=="coat" else 16
-		m.rings=9 if h>.25 else 1
+		m.radial_segments=44 if cut=="coat" else 24
+		m.rings=16 if h>.25 else 1
 		var data=m.get_mesh_arrays()
 		var points=data[Mesh.ARRAY_VERTEX]
 		for i in points.size():

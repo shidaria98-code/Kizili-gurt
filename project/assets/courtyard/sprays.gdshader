@@ -3,6 +3,7 @@ render_mode cull_disabled,unshaded;
 uniform sampler2D paint : source_color,filter_linear_mipmap,repeat_disable;
 uniform float wind;
 varying float light;
+varying float north;
 uniform vec3 hero_position;
 void vertex(){
 	vec3 w=MODEL_MATRIX[3].xyz;
@@ -21,9 +22,11 @@ void vertex(){
 	float tip=wind<0.?UV.y:1.-UV.y;
 	VERTEX.x+=wave*tip*tip*wind;
 	light=.91+.06*sin(phase);
+	north=smoothstep(-198.,-224.,w.z);
 }
 void fragment(){
 	vec4 ink=texture(paint,UV);
 	if(ink.a<.43 || length(VERTEX)<1.4) discard;
-	ALBEDO=mix(ink.rgb,vec3(dot(ink.rgb,vec3(.29,.56,.15))),.06)*vec3(.99,.98,.95)*light;
+	vec3 c=mix(ink.rgb,vec3(dot(ink.rgb,vec3(.29,.56,.15))),.06)*vec3(.99,.98,.95)*light;
+	ALBEDO=mix(c,vec3(.92,.95,1.),north*.7);
 }

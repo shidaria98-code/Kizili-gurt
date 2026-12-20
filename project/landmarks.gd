@@ -168,10 +168,6 @@ static func station(root):
 	box(root,Vector3(0,4.6,5.5),Vector3(15.,.25,4.1),ROOF,Vector3(.09,0,0))
 	for x in range(-6,7,3):
 		box(root,Vector3(x*1.1,2.7,7.3),Vector3(.3,3.6,.3),LOG)
-	for z in [9.4,10.6]:
-		box(root,Vector3(0,.18,z),Vector3(30.,.2,.14),IRON)
-	for i in range(-14,15):
-		box(root,Vector3(i*1.05,.1,10.),Vector3(.35,.14,2.3),LOG_DARK)
 
 # Болото Нюр: нарисованные камыш, кочки и кувшинки стоят прямо в воде,
 # а деревянный настил идёт на сваях к навесу для наблюдения за птицами.
@@ -201,11 +197,13 @@ static func scatter(root,mesh,material,transforms):
 	root.add_child(inst)
 
 static func marsh(game):
+	# Болото лежит на склоне, поэтому каждое растение и каждая доска
+	# ставятся на высоту земли в своей точке и чуть уходят под воду.
 	var c=game.marsh_center
-	var R=game.marsh_radius
-	var water=game.marsh_level
+	var ex=game.marsh_size.x
+	var ez=game.marsh_size.y
 	var root=Node3D.new()
-	root.position=Vector3(c.x,water,c.y)
+	root.position=Vector3(c.x,0,c.y)
 	game.add_child(root)
 	var rng=RandomNumberGenerator.new()
 	rng.seed=41
@@ -217,52 +215,57 @@ static func marsh(game):
 	var reeds=[]
 	var tufts=[]
 	var pads=[]
-	for i in int(R*7.):
+	var count=int(ex*ez/9.)
+	for i in int(count*2.4):
 		var a=rng.randf()*TAU
-		var d=sqrt(rng.randf())*R*.93
-		var p=Vector3(cos(a)*d,-.12,sin(a)*d)
+		var d=sqrt(rng.randf())*.93
+		var p=Vector3(cos(a)*d*ex,0,sin(a)*d*ez)
 		if abs(p.x)<2.3 and p.z>-3.:continue
-		var edge=d/R
+		p.y=game.height(Vector2(c.x+p.x,c.y+p.z))-.14
+		var edge=d
 		var size=rng.randf_range(1.5,2.6)*(1.1-.3*edge)
 		for k in 2:
 			var b=Basis(Vector3.UP,rng.randf()*PI+k*PI*.5)*Basis.from_scale(Vector3(size*.9,size*1.15,1))
 			reeds.append(Transform3D(b,p))
-	for i in int(R*4.):
+	for i in int(count*1.1):
 		var a=rng.randf()*TAU
-		var d=sqrt(rng.randf())*R*.9
-		var p=Vector3(cos(a)*d,-.1,sin(a)*d)
+		var d=sqrt(rng.randf())*.9
+		var p=Vector3(cos(a)*d*ex,0,sin(a)*d*ez)
 		if abs(p.x)<2.3 and p.z>-3.:continue
+		p.y=game.height(Vector2(c.x+p.x,c.y+p.z))-.1
 		var size=rng.randf_range(.9,1.6)
 		for k in 2:
 			var b=Basis(Vector3.UP,rng.randf()*PI+k*PI*.5)*Basis.from_scale(Vector3(size*1.3,size*.8,1))
 			tufts.append(Transform3D(b,p))
-	for i in int(R*2.2):
+	for i in count:
 		var a=rng.randf()*TAU
-		var d=sqrt(rng.randf())*R*.85
-		var p=Vector3(cos(a)*d,.045,sin(a)*d)
+		var d=sqrt(rng.randf())*.85
+		var p=Vector3(cos(a)*d*ex,0,sin(a)*d*ez)
 		if abs(p.x)<2.3 and p.z>-3.:continue
+		p.y=game.height(Vector2(c.x+p.x,c.y+p.z))+.24
 		var size=rng.randf_range(2.2,3.6)
 		pads.append(Transform3D(Basis(Vector3.UP,rng.randf()*TAU)*Basis.from_scale(Vector3(size,1,size)),p))
 	scatter(root,upright,sprite_material(game,"reeds"),reeds)
 	scatter(root,upright,sprite_material(game,"tussock"),tufts)
 	scatter(root,flat,sprite_material(game,"pads"),pads)
-	# настил на сваях, уходящих под воду
-	var n=int(R)+1
+	# настил на сваях: каждая доска стоит по высоте земли, сваи уходят в воду
+	var n=int(ez)+1
 	for i in n:
-		box(root,Vector3(0,.38,R+1.-i*1.05),Vector3(2.4,.12,.9),PLANK)
-	for i in range(0,n,3):
-		for sx in [-1.05,1.05]:
-			box(root,Vector3(sx,-.2,R+1.-i*1.05),Vector3(.18,1.2,.18),LOG_DARK)
-	for sx in [-1.2,1.2]:
-		box(root,Vector3(sx,.8,R*.5+.5),Vector3(.1,.1,R+1.),LOG_DARK)
-	box(root,Vector3(0,.44,-2.),Vector3(5.,.2,4.),PLANK)
+		var z=ez+1.-i*1.05
+		var y=game.height(Vector2(c.x,c.y+z))
+		box(root,Vector3(0,y+.38,z),Vector3(2.4,.12,.9),PLANK)
+		if i%3==0:
+			for sx in [-1.05,1.05]:
+				box(root,Vector3(sx,y-.4,z),Vector3(.18,1.7,.18),LOG_DARK)
+	var y0=game.height(Vector2(c.x,c.y-2.))
+	box(root,Vector3(0,y0+.44,-2.),Vector3(5.,.2,4.),PLANK)
 	for sx in [-2.2,2.2]:
 		for sz in [-3.8,-.2]:
-			box(root,Vector3(sx,.75,sz),Vector3(.2,2.4,.2),LOG)
+			box(root,Vector3(sx,y0-.2+1.2,sz),Vector3(.2,3.2,.2),LOG)
 	var prism=PrismMesh.new()
 	prism.left_to_right=.5
-	piece(root,prism,Vector3(0,2.6,-2.),Vector3(5.6,1.3,4.6),ROOF,Vector3(0,PI/2,0))
-	box(root,Vector3(0,1.0,-3.8),Vector3(4.4,.7,.12),LOG)
+	piece(root,prism,Vector3(0,y0+2.6,-2.),Vector3(5.6,1.3,4.6),ROOF,Vector3(0,PI/2,0))
+	box(root,Vector3(0,y0+1.0,-3.8),Vector3(4.4,.7,.12),LOG)
 
 static func disc(parent,pos,r,h,color,rot=Vector3.ZERO,segments=20):
 	var m=CylinderMesh.new()
@@ -271,6 +274,31 @@ static func disc(parent,pos,r,h,color,rot=Vector3.ZERO,segments=20):
 	m.height=h
 	m.radial_segments=segments
 	return piece(parent,m,pos,Vector3.ONE,color,rot)
+
+# Стог: приземистое основание, острый конус из соломы, перевязи и жердь.
+static func haystack(root,p):
+	var base=CylinderMesh.new()
+	base.top_radius=2.15
+	base.bottom_radius=2.3
+	base.height=1.5
+	base.radial_segments=14
+	piece(root,base,p+Vector3(0,.75,0),Vector3.ONE,"c79d45")
+	var body=CylinderMesh.new()
+	body.top_radius=.12
+	body.bottom_radius=2.15
+	body.height=3.6
+	body.radial_segments=14
+	piece(root,body,p+Vector3(0,3.3,0),Vector3.ONE,"d6b157")
+	for k in 4:
+		var r=2.15-k*.5
+		var ring=CylinderMesh.new()
+		ring.top_radius=r
+		ring.bottom_radius=r+.04
+		ring.height=.09
+		ring.radial_segments=14
+		piece(root,ring,p+Vector3(0,1.7+k*.75,0),Vector3(1.0,1.,1.),"a97f33")
+	round_tube(root,p+Vector3(0,4.4,0),p+Vector3(0,6.6,0),.07,LOG_DARK)
+	box(root,p+Vector3(.9,.2,1.4),Vector3(.9,.18,.12),"d6b157",Vector3(0,.5,0))
 
 # Ферма: бревенчатый хлев с сеновалом, пристройка для лошадей, загон,
 # колодец-журавль, стога и бочка для воды, телега и курятник.
@@ -334,10 +362,8 @@ static func farm(root):
 	round_tube(root,Vector3(-6.2,5.2,8.6),Vector3(-6.2,3.0,8.6),.04,IRON)
 	disc(root,Vector3(-6.2,2.8,8.6),.36,.5,"6f5233",Vector3.ZERO,12)
 	# стога и копна с вилами
-	for p in [Vector3(15.5,0,10.),Vector3(11.5,0,12.),Vector3(-12.,0,8.5)]:
-		piece(root,SphereMesh.new(),p+Vector3(0,1.5,0),Vector3(3.6,3.8,3.6),"d9b35a")
-		piece(root,SphereMesh.new(),p+Vector3(0,3.6,0),Vector3(1.6,2.0,1.6),"cfa84c")
-		round_tube(root,p+Vector3(0,3.0,0),p+Vector3(0,6.0,0),.06,LOG_DARK)
+	for p in [Vector3(15.5,0,10.),Vector3(11.5,0,12.5),Vector3(-12.,0,8.5)]:
+		haystack(root,p)
 	for i in 4:
 		box(root,Vector3(-12.5+i*1.2,.55+(i%2)*.0,-6.),Vector3(1.1,1.1,1.6),"caa24c")
 	box(root,Vector3(-12.,1.65,-6.),Vector3(1.1,1.1,1.6),"d6b257")

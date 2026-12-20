@@ -103,7 +103,34 @@ func loc(k):
 func height(p):
 	var x=p.x
 	var z=p.y
-	return 2+23*exp(-pow((x+154)/85,2)-pow((z+112)/75,2))+17*exp(-pow((x-76)/72,2)-pow((z+166)/56,2))+maxf(0,pow(abs(x)/360,4)+pow(abs(z)/270,4)-.16)*30
+	var h=2+23*exp(-pow((x+154)/85,2)-pow((z+112)/75,2))+17*exp(-pow((x-76)/72,2)-pow((z+166)/56,2))+maxf(0,pow(abs(x)/360,4)+pow(abs(z)/270,4)-.16)*30
+	return level_ground(p,h)
+# Ровные площадки под болото и ферму: земля плавно выравнивается, чтобы
+# камыш, кувшинки, сваи и постройки стояли на земле, а не висели над склоном.
+var zones=[]
+func level_ground(p,h):
+	for zn in zones:
+		if zn[0] is String:
+			var dz=absf(p.y-zn[1])
+			if dz<zn[2]+zn[3] and absf(p.x)<zn[4]:
+				h=lerpf(h,preload("res://railway.gd").raw_height(p.x,zn[1]),1.-smoothstep(zn[2],zn[2]+zn[3],dz))
+			continue
+		var d=p.distance_to(zn[0])
+		if d<zn[1]+zn[2]:
+			h=lerpf(h,zn[3],1.-smoothstep(zn[1],zn[1]+zn[2],d))
+	return h
+func flatten_valley(n):
+	if zones.is_empty() or n.mesh==null:return
+	var arrays=n.mesh.surface_get_arrays(0)
+	var verts=arrays[Mesh.ARRAY_VERTEX]
+	for i in verts.size():
+		var v=verts[i]
+		var w=n.global_transform*v
+		verts[i]=Vector3(v.x,level_ground(Vector2(w.x,w.z),v.y),v.z)
+	arrays[Mesh.ARRAY_VERTEX]=verts
+	var m=ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+	n.mesh=m
 func at(p,up=0.0):
 	return Vector3(p.x,height(p)+up,p.y)
 func building(k):
@@ -160,6 +187,10 @@ func setup_world():
 	var model=village_scene("Valley")
 	if model==null:return
 	add_child(model)
+	var fc=loc('farm')
+	zones.append([fc,20.,14.,height(fc)])
+	for rz in preload('res://railway.gd').zones_for(self):zones.append(rz)
+	for wz in preload('res://winter.gd').zones_for(self):zones.append(wz)
 	var roads={}
 	for edge in world.paths:
 		if edge.kind=="path":roads[edge.a+"_"+edge.b]=true
@@ -172,6 +203,9 @@ func setup_world():
 			n.visible=false
 			continue
 		if String(n.name)=="Valley":paint_land(n)
+		if String(n.name)=="Railway":
+			n.visible=false
+			continue
 		if String(n.name)=="Boat":
 			n.visible=false
 			continue
@@ -180,6 +214,7 @@ func setup_world():
 			marsh_center=Vector2(box.get_center().x,box.get_center().z)
 			marsh_radius=maxf(box.size.x,box.size.z)*.5
 			marsh_level=box.position.y+box.size.y
+			marsh_size=Vector2(box.size.x,box.size.z)*.5
 			marsh_paint=ShaderMaterial.new()
 			marsh_paint.shader=preload("res://assets/courtyard/marsh.gdshader")
 			marsh_paint.set_shader_parameter("center",marsh_center)
@@ -236,6 +271,10 @@ func setup_world():
 	sun.shadow_enabled=not OS.has_feature("web")
 	sun.directional_shadow_max_distance=100
 	add_child(sun)
+	flatten_valley(model.find_child('Valley',false))
+	var rw=preload('res://railway.gd').new()
+	rw.name='TrainLine'
+	rw.build(self)
 	for k in sites:
 		var p=loc(k)
 		var center=at(p)
@@ -408,10 +447,12 @@ func _ready():
 	setup_grid()
 	add_child(hunt)
 	hunt.build(self)
+	preload('res://winter.gd').new().build(self)
 	village_art.woods(self)
 	village_art.canopy(self)
 	add_child(residents)
 	residents.build(self)
+	preload('res://life.gd').new().build(self)
 	update_world(0)
 	tour.guidebook()
 	if OS.has_feature("web"):print("KIZILI_READY")
@@ -1176,7 +1217,7 @@ func orbit(dt):
 
 func stream(z):return 155+11*sin(z/39)
 func can_walk(p):
-	if abs(p.x)>350 or abs(p.y)>228:return false
+	if abs(p.x)>350 or p.y>228 or p.y<-262:return false
 	if wade_depth(p)>SHALLOW:return false
 	for k in sites:
 		if not building(k):continue
@@ -1227,6 +1268,7 @@ const SHALLOW=1.0
 var marsh_center=Vector2(9999,9999)
 var marsh_radius=14.
 var marsh_level=0.
+var marsh_size=Vector2(30,30)
 var marsh_paint
 var water_mats=[]
 var wet=0.
@@ -1240,7 +1282,7 @@ func wade_depth(p):
 func marsh_wet(p):
 	var c=marsh_center
 	if p.distance_to(c)>marsh_radius*.92:return 0.
-	if abs(p.x-c.x)<1.3 and p.y>c.y-2. and p.y<c.y+marsh_radius+1.:return 0.
+	if abs(p.x-c.x)<1.3 and p.y>c.y-2. and p.y<c.y+marsh_size.y+1.:return 0.
 	return 1.
 func water(p):
 	if abs(p.x-stream(p.y))<6 and abs(p.y+64)>2.1 and abs(p.y-135)>2.1:return true
