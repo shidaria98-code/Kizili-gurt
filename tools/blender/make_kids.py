@@ -245,8 +245,8 @@ def body_mesh(girl):
     wai = add(0, 0, .86, .094 * k, .072, pel)
     che = add(0, 0, .99, .116 * k, .082, wai)
     nbs = add(0, 0, 1.095, .088 * k, .064, che)
-    nek = add(0, .003, 1.14, .042, .042, nbs)
-    nt2 = add(0, .006, 1.20, .041, .041, nek)
+    nek = add(0, .003, 1.14, .051, .05, nbs)
+    nt2 = add(0, .006, 1.20, .05, .049, nek)
     for s, x in (('L', 1), ('R', -1)):
         sh = add(x * .118, 0, 1.075, .043, .045, nbs)
         el = add(x * .14, .004, .85, .031, .032, sh)
@@ -578,6 +578,43 @@ def sc(m):
     for v in m.vertices: v.co = HC + (v.co - HC) * HS
     return m
 
+def hair_locks(n, hl_front, hl_side, hl_back, flare=0., seed=1, rad=.0088, ph_min=.04, ph_max=.75, part=0., grow=.011):
+    """пряди: трубки вдоль меридианов от макушки до линии роста волос, поверх оболочки."""
+    rnd = np.random.RandomState(seed)
+    cz = HC.z
+    def lim_of(ux, uy):
+        fr = hl_front + .01 * abs(ux) - part * .02 * ux
+        if uy < 0:
+            wf = min(1., (-uy / .7)) ** 1.4
+            return cz + (hl_side + (fr - hl_side) * wf) * HS
+        wb = min(1., uy / .7)
+        return cz + (hl_side + (hl_back - hl_side) * wb) * HS
+    out = []
+    for i in range(n):
+        th = rnd.uniform(0, 2 * math.pi); ph0 = rnd.uniform(ph_min, ph_max)
+        ph_end = ph0
+        for k in range(1, 120):
+            ph = ph0 + k * .02
+            if ph > 2.7: break
+            ux = math.sin(ph) * math.sin(th); uy = math.sin(ph) * math.cos(th)
+            if cz + HR[2] * math.cos(ph) < lim_of(ux, uy) + .004 * HS: break
+            ph_end = ph
+        if ph_end - ph0 < .15: continue
+        pts = []; rads = []
+        sw = rnd.uniform(-.14, .14); ph_off = rnd.uniform(0, 6.28)
+        for j in range(8):
+            t = j / 7.
+            ph = ph0 + (ph_end - ph0) * t
+            thj = th + sw * math.sin(t * 3.14159 * 1.5 + ph_off)
+            ux = math.sin(ph) * math.sin(thj); uy = math.sin(ph) * math.cos(thj); uz = math.cos(ph)
+            rr = 1.0 + grow * HS / HR[2] + .004 + .035 * math.sin(math.pi * min(1., t * 1.05)) * .6
+            z = cz + HR[2] * uz
+            if flare: rr *= 1 + flare * max(0., (cz - z) / (.1 * HS))
+            pts.append(Vector((HR[0] * ux * rr, HR[1] * uy * rr + .004, HR[2] * uz * rr)) + HC)
+            rads.append(rad * HS * (1 - .75 * t ** 2.2) + .0012)
+        out.append(tube('lk', pts, rads, 6))
+    return out
+
 def hairs(girl):
     out = {}
     cz = HC.z
@@ -588,7 +625,8 @@ def hairs(girl):
     else:
         a = hair_cap('h0', False, .06, -.03, -.085, .009, 0., .003, 1.)
         e = [sc(ellipsoid_mesh('f', (.01, -.078, cz + .068), (.038, .016, .012), Euler((R(20), 0, R(8))), 16, 8))]
-    out[0] = merge_meshes('Hair_0', [a] + e)
+    hl0 = (.045, -.02, -.07) if girl else (.06, -.03, -.085)
+    out[0] = merge_meshes('Hair_0', [a] + e + hair_locks(70, *hl0, seed=11, ph_max=.9))
     # 1 — косы (девочка) / причёска с пробором (мальчик)
     if girl:
         a = hair_cap('h1', True, .04, -.035, -.09, .012, .0, .003, 0.)
@@ -598,11 +636,11 @@ def hairs(girl):
             tubes.append(sc(tube('braid', pts, [.0155, .0195, .0185, .016, .012, .0075], 12)))
             tie = sc(ellipsoid_mesh('tie', (sgn * .084, -.038, cz - .295), (.014, .014, .008), None, 10, 6))
             tubes.append(tie)
-        out[1] = merge_meshes('Hair_1', [a] + tubes)
+        out[1] = merge_meshes('Hair_1', [a] + tubes + hair_locks(60, .04, -.035, -.09, seed=12, ph_max=.8))
     else:
         a = hair_cap('h1', False, .07, -.03, -.09, .014, 0., .004, -1.)
         e = sc(ellipsoid_mesh('q', (.03, -.03, cz + .082), (.062, .066, .03), Euler((0, R(-16), R(10))), 20, 10))
-        out[1] = merge_meshes('Hair_1', [a, e])
+        out[1] = merge_meshes('Hair_1', [a, e] + hair_locks(60, .07, -.03, -.09, seed=13, ph_max=.8, part=-1.))
     # 2 — кудри
     a = hair_cap('h2', girl, .05, -.04 if girl else -.02, -.095 if girl else -.08, .01, 0., .003, 0.)
     cl = []
@@ -620,7 +658,7 @@ def hairs(girl):
         a = hair_cap('h3', True, .045, -.03, -.08, .011, 0., .003, 0.)
         b = [sc(ellipsoid_mesh('bn', (sg * .056, .012, cz + .098), (.034, .034, .032), None, 20, 12)) for sg in (-1, 1)]
         ties = [sc(ellipsoid_mesh('t', (sg * .054, .008, cz + .078), (.024, .024, .008), None, 14, 6)) for sg in (-1, 1)]
-        out[3] = merge_meshes('Hair_3', [a] + b + ties)
+        out[3] = merge_meshes('Hair_3', [a] + b + ties + hair_locks(50, .045, -.03, -.08, seed=14, ph_max=.9))
     else:
         a = hair_cap('h3', False, .055, -.03, -.085, .012, 0., .004, 0.)
         sp = []
@@ -631,13 +669,14 @@ def hairs(girl):
             tip = Vector((px * 1.5, py * 1.5, pz + (.036 + rnd.uniform(0, .02)) * HS))
             base = Vector((px, py + .004, pz))
             sp.append(tube('sp', [base, (base + tip) / 2, tip], [.016 * HS, .011 * HS, .002], 8))
-        out[3] = merge_meshes('Hair_3', [a] + sp)
+        out[3] = merge_meshes('Hair_3', [a] + sp + hair_locks(50, .055, -.03, -.085, seed=15, ph_max=.9))
     # 4 — каре / чёлка
     if girl:
         a = hair_cap('h4', True, .048, -.075, -.10, .013, .35, .003, 0.)
     else:
         a = hair_cap('h4', False, .035, -.06, -.1, .014, .22, .004, 0.)
-    out[4] = merge_meshes('Hair_4', [a])
+    hl4 = (.048, -.075, -.10, .35) if girl else (.035, -.06, -.1, .22)
+    out[4] = merge_meshes('Hair_4', [a] + hair_locks(90, hl4[0], hl4[1], hl4[2], flare=hl4[3], seed=16, ph_max=.9, grow=.013 if girl else .014))
     return out
 
 def hats(girl):
@@ -683,7 +722,7 @@ def shirt(name, long_sleeve=True, sleeve_end=.70, hem=.745, bulk=.011, neck=1.12
     w = add(0, 0, .86, .098 + b, .076 + b, h)
     c = add(0, 0, .99, .120 + b, .086 + b, w)
     nb = add(0, 0, 1.095, .090 + b, .068 + b, c)
-    n = add(0, .003, neck, .044 + b * .3, .044 + b * .3, nb)
+    n = add(0, .003, neck, .053 + b * .3, .052 + b * .3, nb)
     for s, x in (('L', 1), ('R', -1)):
         sh = add(x * .118, 0, 1.075, .049 + b, .051 + b, nb)
         el = add(x * .14, .004, .85, .036 + b, .037 + b, sh)
@@ -1023,6 +1062,7 @@ def run():
         preview(arm, kind, 'bare', [], None, 0, ('facev',))
         preview(arm, kind, 'run', ['Hair_0', 'Out0'], 'run', 4, ('side',))
         preview(arm, kind, 'hair', ['Hair_2', 'Hat_3', 'Out5'], None, 0, ('three',))
+        for hh in (0, 1, 3, 4): preview(arm, kind, 'h%d' % hh, ['Hair_%d' % hh], None, 0, ('face',))
         arm.animation_data.action = None; reset(arm)
         export(arm, kind)
 

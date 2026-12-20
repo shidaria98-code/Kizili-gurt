@@ -42,7 +42,7 @@ func build(is_girl,style,is_friend=false,portrait_id=""):
 	hair_paints=[hair,Color(hair).lerp(Color("ffd092"),.16).to_html(false)]
 	rig=MODELS["girl" if is_girl else "boy"].instantiate()
 	rig.rotation.y=PI
-	rig.scale=Vector3.ONE*SCALE
+	rig.scale=Vector3(1.08,1.,1.06)*SCALE
 	add_child(rig)
 	skel=rig.find_children("*","Skeleton3D",true,false)[0]
 	for n in ["hips","spine","chest","neck","head","upper_arm.L","upper_arm.R","forearm.L","forearm.R","hand.L","hand.R","thigh.L","thigh.R","shin.L","shin.R","foot.L","foot.R","lid.L","lid.R"]:
