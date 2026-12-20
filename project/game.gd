@@ -116,7 +116,7 @@ func level_ground(p,h):
 		if zn[0] is String:
 			var dz=absf(p.y-zn[1])
 			if dz<zn[2]+zn[3] and absf(p.x)<zn[4]:
-				h=lerpf(h,preload("res://railway.gd").raw_height(p.x,zn[1]),1.-smoothstep(zn[2],zn[2]+zn[3],dz))
+				h=lerpf(h,preload("res://railway.gd").raw_height(clampf(p.x,-250.,250.),zn[1]),1.-smoothstep(zn[2],zn[2]+zn[3],dz))
 			continue
 		var d=p.distance_to(zn[0])
 		if d<zn[1]+zn[2]:
@@ -172,6 +172,7 @@ func bird(k,file):
 	add_child(n)
 	return n
 var sun:DirectionalLight3D
+var sky_shader
 var sky_env:Environment
 var village_art=preload("res://village_art.gd").new()
 func village_scene(key):
@@ -266,6 +267,7 @@ func setup_world():
 	env.environment.ambient_light_color=Color("fff4df")
 	env.environment.ambient_light_energy=.64
 	sky_env=env.environment
+	sky_shader=sky_mat
 	add_child(env)
 	sun=DirectionalLight3D.new()
 	sun.rotation_degrees=Vector3(-52,-34,0)
@@ -1325,17 +1327,46 @@ func guide():
 		for p in route:
 			if p.distance_to(pos)>3:return p
 	return loc(target) if stop<0 else encounters[stop][1]
+# Время суток берётся из часов игрока: рассвет, день, закат, ночь.
+func day_state():
+	var t=Time.get_time_dict_from_system()
+	var d=Time.get_date_dict_from_system()
+	var hour=t.hour+t.minute/60.+t.second/3600.
+	var doy=float(d.day)+30.4*(d.month-1)
+	var season=sin(TAU*(doy-80.)/365.)
+	var daylen=12.+4.6*season
+	var noon=12.5
+	var rise=noon-daylen*.5
+	var p=(hour-rise)/daylen
+	var peak=35.+20.*season
+	var elev=peak*sin(PI*p)
+	if p<0. or p>1.:elev=-peak*.5*absf(sin(PI*p))-2.
+	var night=1.-smoothstep(-7.,1.,elev)
+	var dusk=smoothstep(-6.,0.,elev)*(1.-smoothstep(1.,14.,elev))
+	var az=lerpf(70.,-170.,clampf(p,0.,1.))
+	var el=deg_to_rad(clampf(elev,-12.,80.))
+	var yaw=deg_to_rad(az)
+	var dir=Vector3(-sin(yaw)*cos(el),sin(el),-cos(yaw)*cos(el)).normalized()
+	return {"elev":elev,"night":night,"dusk":dusk,"az":az,"dir":dir,"hour":hour}
 func update_world(dt):
 	elapsed+=dt
 	if tour.active and tour.entry_time<1. and orbit_pitch<0 and zoom_target<0.:dist=lerpf(23.,17.,smoothstep(0.,1.,tour.entry_time))
-	hero.position=at(pos,.68)
+	hero.position=at(pos,.04 if USE_HERO else .68)
 	var aim=hero.position+Vector3.UP*1.35
 	var local_light=1.-smoothstep(13.,35.,pos.distance_to(loc("home")))
 	# Чистый тёплый свет: солнце даёт объём, окружение лишь подсвечивает тени. Туман выключен.
-	sun.light_energy=lerpf(LOOK.sun,LOOK.sun-.04,local_light)
+	var day=day_state()
+	var ldir=Vector3(day.dir.x,maxf(day.dir.y,.38),day.dir.z).normalized()
+	sun.basis=Basis.looking_at(-ldir,Vector3.UP)
+	sun.light_color=Color("ffefd7").lerp(Color("ffb070"),day.dusk).lerp(Color("8fa3d8"),day.night)
+	sun.light_energy=lerpf(LOOK.sun,LOOK.sun-.04,local_light)*lerpf(1.,.2,day.night)*lerpf(1.,.78,day.dusk)
 	sun.shadow_opacity=lerpf(LOOK.shadow,LOOK.shadow-.05,local_light)
-	sky_env.ambient_light_color=Color(LOOK.ambient)
-	sky_env.ambient_light_energy=lerpf(LOOK.ambient_energy,LOOK.ambient_energy+.03,local_light)
+	sky_env.ambient_light_color=Color(LOOK.ambient).lerp(Color("ffd9b8"),day.dusk*.6).lerp(Color("5a6aa0"),day.night)
+	sky_env.ambient_light_energy=lerpf(LOOK.ambient_energy,LOOK.ambient_energy+.03,local_light)*lerpf(1.,.78,day.night)
+	if sky_shader:
+		sky_shader.set_shader_parameter("night",day.night)
+		sky_shader.set_shader_parameter("dusk",day.dusk)
+		sky_shader.set_shader_parameter("sun_dir",day.dir)
 	sky_env.fog_enabled=false
 	var yard=(1.0-smoothstep(10.,21.,pos.distance_to(loc("home"))))*smoothstep(.15,.83,cos(yaw))
 	manual_blend=lerpf(manual_blend,1. if orbit_pitch>=0. else 0.,1.-exp(-8.*dt))
@@ -1581,6 +1612,11 @@ func start_lane():
 			continue
 		if id=="Yards":village_art.pumpkin_beds(self,obj)
 		if id.begins_with("House_"):obj.material_override=lane_house
+		if id.begins_with("House_") and obj is MeshInstance3D:
+			# дома выше, как удмуртские усадьбы: поднимаем конёк, основание остаётся на земле
+			var base=obj.get_aabb().position.y
+			obj.scale.y=1.22
+			obj.position.y+=base*(1.-1.22)
 		elif id=="Yards" or id=="Hedge" or id.begins_with("Flowers") or id.begins_with("Grove"):
 			obj.material_override=lane_garden
 		if id.begins_with("Birch_"):

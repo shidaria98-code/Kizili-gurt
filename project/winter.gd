@@ -265,11 +265,7 @@ func drifts():
 	for i in 14:
 		var a=rng.randf()*TAU
 		var p=RINK+Vector2(cos(a),sin(a))*rng.randf_range(20.,27.)
-		var t=node_at(p)
-		for lv in 4:
-			cone(t,Vector3(0,1.1+lv*.95,0),1.5-lv*.3,1.5,"2f5b3d")
-			cone(t,Vector3(0,1.35+lv*.95,0),1.1-lv*.25,.7,SNOW)
-		L.box(t,Vector3(0,.4,0),Vector3(.3,.8,.3),L.LOG_DARK)
+		game.village_art.plant(game,p,[2,0][i%2],rng.randf_range(5.,8.))
 
 func forest():
 	var rg=RandomNumberGenerator.new()

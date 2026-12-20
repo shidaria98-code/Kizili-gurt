@@ -33,6 +33,14 @@ void fragment(){
     float haze=smoothstep(25.,156.,length(VERTEX));
     vec3 c=leaf.rgb*tint;
     c=mix(vec3(dot(c,vec3(.29,.56,.15))),c,.94)*vec3(.99,.98,.95);
-    c=mix(c,vec3(.93,.96,1.),north*(.35+.5*(1.-UV.y))*step(.2,leaf.a));
+    // снег лежит на верхних кромках ветвей, а не заливает всё дерево
+    float up1=1.-texture(ink,UV+vec2(0.,-.018)).a;
+    float up2=1.-texture(ink,UV+vec2(0.,-.04)).a;
+    float up3=1.-texture(ink,UV+vec2(.008,-.07)).a;
+    float cap=clamp(up1*.95+up2*.45+up3*.3,0.,1.);
+    float clump=.75+.25*sin(UV.x*61.+UV.y*37.);
+    vec3 snow_col=mix(vec3(.82,.88,.97),vec3(.98,.99,1.),clump);
+    c=mix(c,vec3(dot(c,vec3(.3,.55,.15)))*vec3(.9,.95,1.05),north*.18);
+    c=mix(c,snow_col,north*clamp(cap*1.15+.05*(1.-UV.y),0.,1.)*step(.2,leaf.a));
     ALBEDO=mix(c,vec3(.66,.70,.62),haze*.10);
 }

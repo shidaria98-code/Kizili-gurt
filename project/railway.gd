@@ -3,8 +3,8 @@ extends Node3D
 # проезжает раз в 7–10 минут (первый раз — вскоре после начала игры).
 
 const Z0=233.5
-const X_MIN=-420.
-const X_MAX=420.
+const X_MIN=-250.
+const X_MAX=250.
 const GAUGE=.72
 const STEP=2.
 
@@ -28,7 +28,7 @@ static func zones_for(game):
 	var s=game.loc("station")
 	return [
 		[s,15.,12.,raw_height(s.x,Z0)],
-		["line",Z0,4.6,7.,420.],
+		["line",Z0,4.6,7.,260.],
 	]
 
 func mat(color,metal=false):

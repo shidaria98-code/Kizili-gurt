@@ -176,7 +176,7 @@ func ride_ik():
 		two_bone(bones["upper_arm."+s],bones["forearm."+s],bones["hand."+s],gt,Vector3(0,-.6,.2)+sidev*(.7 if i==0 else -.7))
 
 func head_extras(dt):
-	var yaw=clampf(head_look,-1.,1.)*.55
+	var yaw=clampf(head_look,-1.,1.)*.6
 	look_yaw=lerpf(look_yaw,yaw,1.-exp(-dt*8.))
 	if absf(look_yaw)>.001:
 		rot_global(bones["head"],Vector3.UP,look_yaw)
@@ -201,6 +201,7 @@ func pose(dt,phase,moving,bike,running=false):
 	elif skiing:want="ski" if moving else "idle"
 	elif moving:want="run" if running else "walk"
 	if want!=state:play(want,.18)
+	for n in ["head","neck","spine","chest","lid.L","lid.R"]:skel.reset_bone_pose(bones[n])
 	var step=absf(phase-last_phase)
 	last_phase=phase
 	var length=maxf(player.current_animation_length,.01)
@@ -211,5 +212,10 @@ func pose(dt,phase,moving,bike,running=false):
 	else:
 		player.advance(step/TAU*length if dt>0. else 0.)
 	if bike:ride_ik()
-	else:rig.position=Vector3.ZERO
+	else:
+		rig.position=Vector3.ZERO
+		var lean=.05*gait+.30*running_mix+(.28 if state=="ski" else 0.)
+		if lean>.001:
+			rot_global(bones["spine"],Vector3.RIGHT,lean*.6)
+			rot_global(bones["chest"],Vector3.RIGHT,lean*.5)
 	head_extras(dt)
