@@ -3,8 +3,9 @@ extends Node3D
 # проезжает раз в 7–10 минут (первый раз — вскоре после начала игры).
 
 const Z0=233.5
-const X_MIN=-250.
-const X_MAX=250.
+const X_MIN=-292.
+const X_MAX=292.
+const TUNNEL=288.
 const GAUGE=.72
 const STEP=2.
 
@@ -28,7 +29,7 @@ static func zones_for(game):
 	var s=game.loc("station")
 	return [
 		[s,15.,12.,raw_height(s.x,Z0)],
-		["line",Z0,4.6,7.,260.],
+		["line",Z0,4.6,7.,300.],
 	]
 
 func mat(color,metal=false):
@@ -112,6 +113,7 @@ func build(g):
 	multi(unit,"7c7f86",rails_a)
 	multi(unit,"7c7f86",rails_b)
 	bridge()
+	portals()
 	build_train()
 	train.visible=false
 
@@ -134,6 +136,20 @@ func bridge():
 		box(b,Vector3(px,-.6,0),Vector3(2.4,.5,4.2),"6f6e68")
 	for ex in [-11.5,11.5]:
 		box(b,Vector3(ex,-1.2,0),Vector3(3.2,2.4,4.6),"8c8b84")
+
+func portals():
+	for sgn in [-1,1]:
+		var x=TUNNEL*sgn
+		var y=ground(x)
+		var p=Node3D.new()
+		p.position=Vector3(x,y,Z0)
+		add_child(p)
+		for s in [-1,1]:
+			box(p,Vector3(0,3.2,s*3.4),Vector3(3.4,7.4,2.0),"8c8b84")
+			box(p,Vector3(0,.3,s*3.4),Vector3(3.8,.6,2.4),"6f6e68")
+		box(p,Vector3(0,7.4,0),Vector3(3.4,2.4,9.4),"8c8b84")
+		box(p,Vector3(0,8.7,0),Vector3(3.8,.5,9.8),"6f6e68")
+		box(p,Vector3(sgn*8.,3.3,0),Vector3(16.,7.2,5.0),"15130f")
 
 func car(parent,x,color,roof="5b4a3d"):
 	var c=Node3D.new()
@@ -253,6 +269,7 @@ func _process(dt):
 		var cx=x_front+offsets[i]
 		var y1=ground(cx-2.5)
 		var y2=ground(cx+2.5)
+		c.visible=absf(cx)<TUNNEL+4.
 		c.global_position=Vector3(cx,(y1+y2)*.5+.4,Z0)
 		c.rotation=Vector3(0,0,atan2(y2-y1,5.))
 	for w in wheels:w.rotation.y-=dt*speed/.7
@@ -260,7 +277,7 @@ func _process(dt):
 	if puff_timer<=0.:
 		puff_timer=.35
 		var l=cars[0]
-		puff(l.global_position+Vector3(3.6,5.4,0))
+		if l.visible:puff(l.global_position+Vector3(3.6,5.4,0))
 	if x_front-length>X_MAX:
 		running=false
 		train.visible=false

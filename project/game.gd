@@ -135,6 +135,13 @@ func flatten_valley(n):
 	var m=ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
 	n.mesh=m
+# Точная высота земли по сетке рельефа (а не по формуле), чтобы ноги и колёса не проваливались.
+func ground_y(p):
+	var space=get_world_3d().direct_space_state
+	var q=PhysicsRayQueryParameters3D.create(Vector3(p.x,400.,p.y),Vector3(p.x,-100.,p.y))
+	var r=space.intersect_ray(q)
+	if r.is_empty():return height(p)
+	return r.position.y
 func at(p,up=0.0):
 	return Vector3(p.x,height(p)+up,p.y)
 func building(k):
@@ -278,6 +285,8 @@ func setup_world():
 	sun.directional_shadow_max_distance=100
 	add_child(sun)
 	flatten_valley(model.find_child('Valley',false))
+	var land_node=model.find_child('Valley',false)
+	if land_node is MeshInstance3D:land_node.create_trimesh_collision()
 	var rw=preload('res://railway.gd').new()
 	rw.name='TrainLine'
 	rw.build(self)
@@ -1121,6 +1130,10 @@ func _unhandled_input(e):
 			if e.physical_keycode==KEY_R:residents.talk()
 			if e.physical_keycode==KEY_F:interact()
 			if e.physical_keycode==KEY_B:toggle_bike()
+			if e.physical_keycode==KEY_V:
+				orbit_pitch=.16
+				zoom_target=7.
+				yaw=wrapf(yaw+1.2,-PI,PI)
 			if e.physical_keycode==KEY_J:notebook()
 			if e.physical_keycode==KEY_M:places()
 		elif stage=="read":
@@ -1352,7 +1365,11 @@ func day_state():
 func update_world(dt):
 	elapsed+=dt
 	if tour.active and tour.entry_time<1. and orbit_pitch<0 and zoom_target<0.:dist=lerpf(23.,17.,smoothstep(0.,1.,tour.entry_time))
-	hero.position=at(pos,.04 if USE_HERO else .68)
+	if USE_HERO:
+		var hf=Vector2(-sin(hero.rotation.y),-cos(hero.rotation.y))
+		var gy=maxf(ground_y(pos),maxf(ground_y(pos+hf*.35),ground_y(pos-hf*.3)))
+		hero.position=Vector3(pos.x,gy+.02,pos.y)
+	else:hero.position=at(pos,.68)
 	var aim=hero.position+Vector3.UP*1.35
 	var local_light=1.-smoothstep(13.,35.,pos.distance_to(loc("home")))
 	# Чистый тёплый свет: солнце даёт объём, окружение лишь подсвечивает тени. Туман выключен.
@@ -1368,7 +1385,14 @@ func update_world(dt):
 		sky_shader.set_shader_parameter("night",day.night)
 		sky_shader.set_shader_parameter("dusk",day.dusk)
 		sky_shader.set_shader_parameter("sun_dir",day.dir)
-	sky_env.fog_enabled=false
+	# Только дальняя кромка поля уходит в дымку: вблизи картинка чистая.
+	sky_env.fog_enabled=true
+	sky_env.fog_mode=Environment.FOG_MODE_DEPTH
+	sky_env.fog_depth_begin=250.
+	sky_env.fog_depth_end=620.
+	sky_env.fog_depth_curve=1.7
+	sky_env.fog_sky_affect=0.
+	sky_env.fog_light_color=Color("d3dfd0").lerp(Color("e9b58f"),day.dusk*.7).lerp(Color("2b3556"),day.night)
 	var yard=(1.0-smoothstep(10.,21.,pos.distance_to(loc("home"))))*smoothstep(.15,.83,cos(yaw))
 	manual_blend=lerpf(manual_blend,1. if orbit_pitch>=0. else 0.,1.-exp(-8.*dt))
 	aim.y+=yard*2.7*smoothstep(6.,16.,dist)*(1.-manual_blend)
@@ -1567,6 +1591,9 @@ var bike=Node3D.new()
 var pedals=[]
 var spokes=[]
 var wheel_phase=0.
+var bike_pitch=0.
+var bike_y=0.
+var treads=[]
 var parked=Vector2(-130,-85)
 var riding=false
 var found=-1
@@ -1613,11 +1640,6 @@ func start_lane():
 			continue
 		if id=="Yards":village_art.pumpkin_beds(self,obj)
 		if id.begins_with("House_"):obj.material_override=lane_house
-		if id.begins_with("House_") and obj is MeshInstance3D:
-			# дома выше, как удмуртские усадьбы: поднимаем конёк, основание остаётся на земле
-			var base=obj.get_aabb().position.y
-			obj.scale.y=1.22
-			obj.position.y+=base*(1.-1.22)
 		elif id=="Yards" or id=="Hedge" or id.begins_with("Flowers") or id.begins_with("Grove"):
 			obj.material_override=lane_garden
 		if id.begins_with("Birch_"):
@@ -1680,6 +1702,14 @@ func start_lane():
 		bike.add_child(wheel)
 		for a in 4:
 			spokes.append(shape(bike,wheel.position,Vector3(.03,.81,.03),"f3eacc"))
+		var tp=Node3D.new()
+		tp.position=wheel.position
+		bike.add_child(tp)
+		treads.append(tp)
+		for k in 12:
+			var ang=k*TAU/12.
+			var blk=shape(tp,Vector3(0,cos(ang)*.43,sin(ang)*.43),Vector3(.12,.075,.075),"7f99b3" if k%3==0 else "254561")
+			blk.rotation.x=-ang
 		shape(bike,Vector3(0,.83,z*.76),Vector3(.09,.91,.09),"D74325").rotation.x=-signf(z)*.6
 	shape(bike,Vector3(0,1,0),Vector3(.12,.12,1.42),"D74325")
 	shape(bike,Vector3(0,1.5,-.59),Vector3(.078,1.0,.078),"355460").rotation.x=.17
@@ -1758,8 +1788,20 @@ func toggle_bike():
 	save_game()
 	update_world(0)
 func tick_lane(dt,cp):
-	bike.position=at(pos if riding else parked,.0 if USE_HERO else .69)
-	bike.rotation.y=hero.rotation.y if riding else -1.35
+	var bp=pos if riding else parked
+	var by=hero.rotation.y if riding else -1.35
+	if USE_HERO:
+		var bf=Vector2(-sin(by),-cos(by))
+		var hf=ground_y(bp+bf*.88)
+		var hb=ground_y(bp-bf*.88)
+		var target_pitch=atan2(hf-hb,1.76)
+		bike_pitch=lerpf(bike_pitch,target_pitch,1.-exp(-dt*12.))
+		bike_y=lerpf(bike_y,maxf((hf+hb)*.5,ground_y(bp))-.01,1.-exp(-dt*18.)) if absf(bike_y-(hf+hb)*.5)<2. else (hf+hb)*.5
+		bike.position=Vector3(bp.x,bike_y,bp.y)
+		bike.rotation=Vector3(bike_pitch,by,0)
+	else:
+		bike.position=at(bp,.69)
+		bike.rotation.y=by
 	if skiing and pos.y>-190.:skiing=false
 	ski_button.visible=pos.y<-196. and not riding
 	ski_button.text="Лыжи ❄ ✕" if skiing else "Лыжи ❄"
@@ -1773,6 +1815,7 @@ func tick_lane(dt,cp):
 			pair[0].rotation.x=PI-stride
 			pair[1].rotation.x=stride-PI
 	for i in spokes.size():spokes[i].rotation.x=i*PI/4.-wheel_phase
+	for tp in treads:tp.rotation.x=-wheel_phase
 	bike_button.text="Велосипедез кельты" if riding else ("Велосипеден мыныны" if parked.distance_to(pos)<8 else "Велосипедэз ӧть")
 	log_button.text="Альбом  ★ %d"%tour.stars()
 	for entry in chimney:

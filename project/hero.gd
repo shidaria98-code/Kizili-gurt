@@ -205,7 +205,7 @@ func pose(dt,phase,moving,bike,running=false):
 	elif skiing:want="ski" if moving else "idle"
 	elif moving:want="run" if running else "walk"
 	if want!=state:play(want,.18)
-	for n in ["head","neck","spine","chest","lid.L","lid.R"]:skel.reset_bone_pose(bones[n])
+	for bi in skel.get_bone_count():skel.reset_bone_pose(bi)
 	var step=absf(phase-last_phase)
 	last_phase=phase
 	var length=maxf(player.current_animation_length,.01)
