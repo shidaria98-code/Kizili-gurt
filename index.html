@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="udm"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Кизили-гурт 0.9.7.3</title>
+<title>Кизили-гурт 0.9.7.4</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#173f35;color:#fff4d6;font:18px system-ui;overflow:hidden;overscroll-behavior:none;touch-action:none;user-select:none;-webkit-user-select:none}
 main,section,aside{position:fixed;inset:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);display:grid;place-items:center;text-align:center}
@@ -11,8 +11,8 @@ progress{accent-color:#ffc35c;width:64%;height:15px}p{margin:10px auto;max-width
 aside,[hidden]{display:none}@media(orientation:portrait){aside{display:grid}}@keyframes breathe{50%{transform:translateY(-8px) rotate(12deg)}}@media(prefers-reduced-motion:reduce){b{animation:none}}
 </style>
 <main><canvas id="canvas" tabindex="0"></canvas></main>
-<section id="splash"><div><b>✦</b><h1>Кизили-гурт 0.9.7.3</h1><progress id="bar"></progress><p id="statusText">…</p><button hidden id="retry" onclick="location.reload()">Перезагрузить</button></div></section>
-<aside><div><b>↻</b><h1>Кизили-гурт 0.9.7.3</h1><p>Телефонэз берыкты</p><p lang="ru">Поверните телефон горизонтально</p></div></aside>
+<section id="splash"><div><b>✦</b><h1>Кизили-гурт 0.9.7.4</h1><progress id="bar"></progress><p id="statusText">…</p><button hidden id="retry" onclick="location.reload()">Перезагрузить</button></div></section>
+<aside><div><b>↻</b><h1>Кизили-гурт 0.9.7.4</h1><p>Телефонэз берыкты</p><p lang="ru">Поверните телефон горизонтально</p></div></aside>
 
 <script>
 const score=new Audio();
@@ -53,7 +53,7 @@ function report(percent,label){
  msg.textContent=label+'  ·  '+percent+' %';
 }
 // Start both transfers while the browser is still parsing the embedded engine.
-const files={'godot.wasm':'engine.bin?v=cbfe356cdb05','village.zip':'village.zip?v=b06c93b8f00f'};
+const files={'godot.wasm':'engine.bin?v=cbfe356cdb05','village.zip':'village.zip?v=bc3733c10ae5'};
 const store=Promise.resolve().then(()=>caches.open('kizili-start-v1')).catch(()=>null);
 async function reuseAssets(cache,url){
  const current=new URL(url,location.href);
@@ -61,11 +61,11 @@ async function reuseAssets(cache,url){
  if(!old||!crypto.subtle)return;
  const previous=await cache.match(old);
  if(previous.headers.get('X-Kizili-Art')!=='c7dc794e3615244c')return;
- const tail=await fetch('update.bin?v=b06c93b8f00f');
+ const tail=await fetch('update.bin?v=bc3733c10ae5');
  if(!tail.ok)return;
  const data=new Blob([(await previous.blob()).slice(0,9778580),await tail.blob()]);
  const hash=await crypto.subtle.digest('SHA-256',await data.arrayBuffer());
- if(Array.from(new Uint8Array(hash),x=>x.toString(16).padStart(2,'0')).join('')!=='b06c93b8f00f250d9def6f832ee46a6d02870b94d0c4efcfbbc6fc1f26e2d08c')return;
+ if(Array.from(new Uint8Array(hash),x=>x.toString(16).padStart(2,'0')).join('')!=='bc3733c10ae58fa576d55fb138a398ca59dec6c5bd1f766a19ec3daf24e6d94b')return;
  return new Response(data,{headers:{'Content-Length':String(data.size)}});
 }
 async function readGameFile(url){
@@ -1078,7 +1078,7 @@ function start(){
  if(!window.Engine||!window.DecompressionStream||!Engine.isWebGLAvailable(2))return fail('Нужен современный браузер с WebGL 2 и поддержкой распаковки gzip. Откройте ссылку в Safari или Chrome.');
  const guest=new URLSearchParams(location.search).get("guest")==="1";
  const engine=new Engine({args:guest?["--","--guest"]:[],canvas:cv,canvasResizePolicy:0,executable:'godot',mainPack:'village.zip',focusCanvas:true,
- fileSizes:{'godot.wasm':9564619,'village.zip':9945802},
+ fileSizes:{'godot.wasm':9564619,'village.zip':9947022},
  onProgress:(n,t)=>{if(t)report(Math.min(84,Math.floor(84*n/t)),n>=t?'Кизили-гурт':(n/1e6).toFixed(1)+' / '+(t/1e6).toFixed(1)+' МБ')},
  onPrint:(...args)=>{console.log(...args);const line=args.join(' ');if(line.includes('KIZILI_READY'))showGame();else if(line.startsWith('KIZILI_STAGE')){report(Number(line.split(' ')[1]),'Кизили-гурт')}},
  onPrintError:(...args)=>{console.error(...args);if(!ready&&/SCRIPT ERROR|Failed to load project|Couldn't load project/.test(args.join(' ')))fail(args.join(' ').slice(0,200))},
